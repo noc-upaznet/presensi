@@ -387,12 +387,76 @@ class ClockInSelfie extends Component
             return;
         }
 
+        // Ambil role lokasi karyawan
+        $roleLokasis = RoleLokasiModel::where('karyawan_id', $karyawanId)->get();
+
+        if ($roleLokasis->isEmpty()) {
+            session()->flash('error', 'Role lokasi Anda tidak ditemukan.');
+            return;
+        }
+
+        $lock = $roleLokasis->first()?->lock ?? 1;
+        $lokasiClockOut = null;
+
+        if ($lock == 1) {
+            // Parsing lokasi_presensi (aman untuk format array maupun JSON string)
+            $lokasiIds = $roleLokasis->flatMap(function ($role) {
+                $raw = $role->lokasi_presensi ?? [];
+                if (is_string($raw)) {
+                    $raw = json_decode($raw, true) ?? [];
+                }
+                return is_array($raw) ? $raw : [$raw];
+            })->filter()->unique()->values()->all();
+
+            if (empty($lokasiIds)) {
+                session()->flash('error', 'Lokasi presensi tidak ditemukan.');
+                return;
+            }
+
+            $lokasis = Lokasi::whereIn('id', $lokasiIds)->get();
+
+            if ($lokasis->isEmpty()) {
+                session()->flash('error', 'Data lokasi tidak ditemukan.');
+                return;
+            }
+
+            $radiusMaks = 0.04; // 40 meter
+            $dalamRadius = false;
+            $jarakTerdekat = PHP_FLOAT_MAX;
+
+            foreach ($lokasis as $lokasi) {
+                if (!$lokasi->koordinat) continue;
+
+                $coords = array_map('trim', explode(',', $lokasi->koordinat));
+                if (count($coords) < 2) continue;
+
+                $latDb = floatval($coords[0]);
+                $lngDb = floatval($coords[1]);
+
+                $distance = $this->calculateDistance($this->latitude, $this->longitude, $latDb, $lngDb);
+                if ($distance <= $radiusMaks && $distance < $jarakTerdekat) {
+                    $dalamRadius = true;
+                    $jarakTerdekat = $distance;
+                    $lokasiClockOut = $lokasi->id;
+                }
+            }
+
+            if (!$dalamRadius) {
+                session()->flash('error', 'Anda berada di luar radius lokasi yang diizinkan (maks 40 meter).');
+                return;
+            }
+        } else {
+            // lock == 0: langsung simpan koordinat lat, lng
+            $lokasiClockOut = $this->latitude . ', ' . $this->longitude;
+        }
+
         $presensi->update([
             'clock_out' => now()->toTimeString(),
-            'lokasi_clock_out' => $this->latitude . ', ' . $this->longitude,
+            'lokasi_clock_out' => $lokasiClockOut,
             'file_clock_out' => $this->photo,
         ]);
 
+        $this->reset(['photo']);
         return redirect()->route('clock-in');
     }
 
