@@ -42,6 +42,47 @@ class ClockInSelfie extends Component
         $this->photo = session('selfie_path');
     }
 
+    private function getRoleLokasiKaryawan(?int $karyawanId = null): array
+    {
+        if (!$karyawanId) {
+            $karyawanId = M_DataKaryawan::where('user_id', Auth::id())->value('id');
+        }
+
+        if (!$karyawanId) {
+            return [
+                'has_role'   => false,
+                'locked'     => true,
+                'lokasi_ids' => [],
+            ];
+        }
+
+        $roleLokasis = RoleLokasiModel::where('karyawan_id', $karyawanId)->get();
+
+        if ($roleLokasis->isEmpty()) {
+            return [
+                'has_role'   => false,
+                'locked'     => true,
+                'lokasi_ids' => [],
+            ];
+        }
+
+        $locked = (int) ($roleLokasis->first()?->lock ?? 1) === 1;
+
+        $lokasiIds = $roleLokasis->flatMap(function ($role) {
+            $raw = $role->lokasi_presensi ?? [];
+            if (is_string($raw)) {
+                $raw = json_decode($raw, true) ?? [];
+            }
+            return is_array($raw) ? $raw : [$raw];
+        })->filter()->map(fn($id) => (int) $id)->unique()->values()->all();
+
+        return [
+            'has_role'   => true,
+            'locked'     => $locked,
+            'lokasi_ids' => $lokasiIds,
+        ];
+    }
+
     #[On('lokasiAwal')]
     public function LokasiAwal($longitude, $latitude)
     {
@@ -50,58 +91,68 @@ class ClockInSelfie extends Component
 
         if (!$this->latitude || !$this->longitude) {
             $this->errorMessage = 'Gagal mendapatkan lokasi.';
+            $this->successMessage = null;
             $this->canClockIn = false;
             return;
         }
 
-        $this->hitungLokasiTerdekat();
+        $roleData = $this->getRoleLokasiKaryawan();
+
+        if (!$roleData['has_role']) {
+            $this->lokasisTerdekat = collect();
+            $this->canClockIn = false;
+            $this->successMessage = null;
+            $this->errorMessage = 'Role lokasi Anda tidak ditemukan.';
+            $this->dispatch('lokasi-terdekat-diperbarui', lokasi: [], radius: 40);
+            return;
+        }
+
+        $lokasiLocked = $roleData['locked'];
+        $allowedIds   = $roleData['lokasi_ids'];
+
+        if ($lokasiLocked && empty($allowedIds)) {
+            $this->lokasisTerdekat = collect();
+            $this->canClockIn = false;
+            $this->successMessage = null;
+            $this->errorMessage = 'Anda belum memiliki lokasi presensi yang ditentukan.';
+            $this->dispatch('lokasi-terdekat-diperbarui', lokasi: [], radius: 40);
+            return;
+        }
+
+        // Hitung jarak HANYA terhadap lokasi yang sesuai role (jika lock = 1)
+        $this->hitungLokasiTerdekat($allowedIds, $lokasiLocked);
 
         $radiusMaks = 0.04; // 40 meter
         $radiusFix = false;
-        $lokasiLocked = false;
-
-        // Ambil user login
-        $userId = Auth::id();
-        $karyawan = M_DataKaryawan::where('user_id', $userId)->first();
-        // dd($karyawan);
 
         foreach ($this->lokasisTerdekat as $lokasi) {
-            if ($lokasi->jarak <= $radiusMaks) {
+            if (!$lokasi) continue;
+
+            $lokasi->lock = $lokasiLocked ? 1 : 0;
+
+            if ($lokasi->jarak <= $radiusMaks && (!$lokasiLocked || in_array((int) $lokasi->id, $allowedIds, true))) {
                 $radiusFix = true;
             }
-
-            $roleLokasi = RoleLokasiModel::where('karyawan_id', $karyawan->id)
-                ->whereRaw(json_encode($lokasi->id))
-                ->first();
-            // dd($roleLokasi);
-
-            if ($roleLokasi && $roleLokasi->lock == 1) {
-                $lokasiLocked = true;
-            }
-
-            $lokasi->lock = $roleLokasi->lock;
         }
 
         $this->errorMessage = null;
         $this->successMessage = null;
 
         if (!$lokasiLocked) {
-            // dd($lokasiLocked);
             $this->canClockIn = true;
-            $this->successMessage = 'Lokasi tidak terkunci — Clock-In diizinkan di mana saja.';
+            $this->successMessage = 'Lokasi tidak terkunci — Presensi diizinkan di mana saja.';
             $this->dispatch('lokasiStop', message: 'Lokasi tidak terkunci.');
         } elseif ($radiusFix && $lokasiLocked) {
             $this->canClockIn = true;
             $this->successMessage = 'Anda sudah berada di lokasi yang diizinkan.';
             $this->dispatch('lokasiStop');
-        } elseif (!$radiusFix && $lokasiLocked) {
-            // dd($lokasiLocked, $radiusFix);
+        } else {
             $this->canClockIn = false;
             $this->errorMessage = 'Anda berada di luar radius lokasi yang diizinkan (maks 40 meter).';
         }
 
         // Untuk frontend
-        $lokasiArray = $this->lokasisTerdekat->map(function ($lokasi) {
+        $lokasiArray = $this->lokasisTerdekat->filter()->map(function ($lokasi) {
             return [
                 'nama_lokasi' => $lokasi->nama_lokasi ?? 'Tidak diketahui',
                 'koordinat'   => $lokasi->koordinat ?? '-',
@@ -131,25 +182,43 @@ class ClockInSelfie extends Component
         $this->hitungLokasiTerdekat();
     }
 
-    public function hitungLokasiTerdekat()
+    public function hitungLokasiTerdekat(?array $allowedIds = null, ?bool $lokasiLocked = null)
     {
         if (!$this->latitude || !$this->longitude) return;
+
+        if (is_null($allowedIds) || is_null($lokasiLocked)) {
+            $roleData = $this->getRoleLokasiKaryawan();
+            $allowedIds   = $roleData['lokasi_ids'];
+            $lokasiLocked = $roleData['locked'];
+        }
 
         $userLat = $this->latitude;
         $userLng = $this->longitude;
 
-        $semuaLokasi = Lokasi::all();
+        // Jika lock = 1, hanya ambil lokasi yang diizinkan untuk karyawan ini
+        if ($lokasiLocked) {
+            $daftarLokasi = !empty($allowedIds)
+                ? Lokasi::whereIn('id', $allowedIds)->get()
+                : collect();
+        } else {
+            $daftarLokasi = !empty($allowedIds)
+                ? Lokasi::whereIn('id', $allowedIds)->get()
+                : Lokasi::all();
+        }
+
         $radiusMaks = 0.04; // 40 meter
 
         $lokasiDalamRadius = collect();
         $lokasiTerdekat = null;
         $jarakTerdekat = null;
 
-        foreach ($semuaLokasi as $lokasi) {
+        foreach ($daftarLokasi as $lokasi) {
             if (!$lokasi->koordinat) continue;
 
-            [$latDb, $lngDb] = explode(',', $lokasi->koordinat);
-            $distance = $this->calculateDistance($userLat, $userLng, floatval($latDb), floatval($lngDb));
+            $coords = array_map('trim', explode(',', $lokasi->koordinat));
+            if (count($coords) < 2) continue;
+
+            $distance = $this->calculateDistance($userLat, $userLng, floatval($coords[0]), floatval($coords[1]));
 
             if ($distance <= $radiusMaks) {
                 $lokasi->jarak = $distance;
@@ -163,9 +232,13 @@ class ClockInSelfie extends Component
             }
         }
 
-        $this->lokasisTerdekat = $lokasiDalamRadius->isNotEmpty()
-            ? $lokasiDalamRadius
-            : collect([$lokasiTerdekat]);
+        if ($lokasiDalamRadius->isNotEmpty()) {
+            $this->lokasisTerdekat = $lokasiDalamRadius;
+        } elseif ($lokasiTerdekat) {
+            $this->lokasisTerdekat = collect([$lokasiTerdekat]);
+        } else {
+            $this->lokasisTerdekat = collect();
+        }
     }
 
     #[On('photoTaken')]

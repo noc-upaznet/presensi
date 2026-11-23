@@ -511,8 +511,40 @@ class ClockIn extends Component
 
     public function showClockOutSelfie()
     {
+        $this->refreshClockStatus();
+
+        if ($this->correctCount < $this->requiredCorrect) {
+            $this->dispatch(
+                'swal',
+                title: 'Gagal!',
+                icon: 'warning',
+                text: 'Jawab pertanyaan terlebih dahulu sebelum clock-out.',
+                showConfirmButton: true,
+            );
+            return;
+        }
+
+        if (!$this->canClockOut && !$this->hasPendingClockOut) {
+            $jamPulang = (!empty($this->jamKeluar) && $this->jamKeluar !== '00:00:00' && $this->jamKeluar !== '-')
+                ? Carbon::parse($this->jamKeluar)->format('H:i')
+                : '-';
+
+            $pesan = 'Belum waktu pulang. Anda baru bisa clock-out setelah jam ' . $jamPulang . '.';
+
+            session()->flash('error', $pesan);
+            $this->dispatch(
+                'swal',
+                title: 'Belum Waktu Pulang!',
+                icon: 'warning',
+                text: $pesan,
+                timer: 3500,
+                showConfirmButton: true,
+            );
+            return;
+        }
+
         return redirect()->route('clock-in-selfie', [
-            'type' => 'clock-out'
+            'type' => 'clock-out',
         ]);
     }
 
