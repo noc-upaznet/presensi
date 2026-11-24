@@ -47,6 +47,17 @@
                                             <option value="{{ $karyawan->id }}">{{ $karyawan->nama_karyawan }}</option>
                                         @endforeach
                                     </select>
+
+                                    <select wire:model.live="filterShift" class="form-select" style="width: 150px;">
+                                        <option value="">Semua Shift</option>
+                                        <option value="malam">Shift Malam</option>
+                                    </select>
+
+                                    <button wire:click="exportExcel" wire:loading.attr="disabled"
+                                        class="btn btn-success btn-sm">
+                                        <span wire:loading.remove wire:target="exportExcel">Export Excel</span>
+                                        <span wire:loading wire:target="exportExcel">Generating...</span>
+                                    </button>
                                 @endrole
 
                                 <input type="month" class="form-control" style="width: 150px;" placeholder="Bulan"
