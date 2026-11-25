@@ -906,11 +906,12 @@
                             <label for="education" class="form-label">Pendidikan</label>
                             <select class="form-select" wire:model="education" id="education" name="education">
                                 <option selected value="">-- Pilih --</option>
+                                <option value="STRATA 2">STRATA 2</option>
+                                <option value="DIPLOMA IV/STRATA 1">DIPLOMA IV/STRATA 1</option>
                                 <option value="SMA">SMA</option>
                                 <option value="SMP">SMP</option>
                                 <option value="SD">SD</option>
-                                <option value="DIPLOMA IV/STRATA 1">DIPLOMA IV/STRATA 1</option>
-                                <option value="STRATA 2">STRATA 2</option>
+                                <option value="BELUM SEKOLAH">BELUM SEKOLAH</option>
                             </select>
                             @error('form.education')
                                 <span class="text-danger">{{ $message }}</span>
