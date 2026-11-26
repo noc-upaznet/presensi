@@ -303,9 +303,11 @@ class RiwayatPresensi extends Component
             $jadwals = M_Jadwal::whereIn('bulan_tahun', $bulanList)->get();
             $shiftMalamMap = [];
 
+            $shiftMalamIds = [50, 68];
+
             foreach ($jadwals as $jadwal) {
                 for ($day = 1; $day <= 31; $day++) {
-                    if ((int) $jadwal->{"d{$day}"} === 68) {
+                    if (in_array((int) $jadwal->{"d{$day}"}, $shiftMalamIds, true)) {
                         $tgl = sprintf('%s-%02d', $jadwal->bulan_tahun, $day);
                         $shiftMalamMap[$jadwal->karyawan_id][] = $tgl;
                     }
