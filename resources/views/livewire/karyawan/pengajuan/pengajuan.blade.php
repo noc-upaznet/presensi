@@ -74,7 +74,7 @@
     </div>
 
     <div class="container mt-4">
-        @hasanyrole('user|spv|hr|branch-manager')
+        @hasanyrole('user|spv|hr|branch-manager|manager')
             <div class="d-flex justify-content-between align-items-center mb-3 pengajuan-table-controls flex-wrap">
                 <button class="btn btn-primary mb-2 me-2" wire:click="showAdd">
                     <i class="bi bi-plus"></i> Tambah
@@ -136,7 +136,7 @@
                         <thead>
                             <tr>
                                 <th>Tanggal</th>
-                                @hasanyrole('admin|hr|spv|branch-manager')
+                                @hasanyrole('admin|hr|spv|branch-manager|manager')
                                     <th>Nama</th>
                                 @endhasanyrole
                                 <th>Pengajuan</th>
@@ -160,7 +160,7 @@
                                 @foreach ($pengajuans as $key)
                                     <tr>
                                         <td style="color: var(--bs-body-color);">{{ $key->tanggal }}</td>
-                                        @hasanyrole('admin|hr|spv|branch-manager')
+                                        @hasanyrole('admin|hr|spv|branch-manager|manager')
                                             <td style="color: var(--bs-body-color);">{{ $key->getKaryawan->nama_karyawan }}
                                             </td>
                                         @endhasanyrole

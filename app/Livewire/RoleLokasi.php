@@ -179,7 +179,7 @@ class RoleLokasi extends Component
     {
         $user = Auth::user();
 
-        if ($user->hasRole('spv-sales')) {
+        if ($user->hasRole(['spv-sales', 'manager'])) {
 
             // Entitas mengikuti branch user login
             $entitasId = $user->branch_id;

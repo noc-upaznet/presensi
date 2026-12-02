@@ -316,7 +316,7 @@ class PengajuanLembur extends Component
             }
 
             // SPV → hanya karyawan dengan divisi + entitas sama
-        } elseif ($user->hasRole('spv')) {
+        } elseif ($user->hasRole(['spv', 'manager'])) {
             $dataKaryawan = M_DataKaryawan::where('user_id', $user->id)->first();
             if ($dataKaryawan) {
 

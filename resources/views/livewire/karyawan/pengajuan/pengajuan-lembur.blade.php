@@ -72,7 +72,7 @@
 
     <div class="container mt-4">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 lembur-header">
-            @hasanyrole('user|spv|hr|branch-manager')
+            @hasanyrole('user|spv|hr|branch-manager|manager')
                 <button class="btn btn-primary" wire:click="showAdd">
                     <i class="bi bi-plus"></i> Tambah
                 </button>
@@ -153,7 +153,7 @@
                                     <tr>
                                         <td style="color: var(--bs-body-color);">{{ $key->tanggal }}</td>
                                         {{-- <td style="color: var(--bs-body-color);">{{ $key->created_at }}</td> --}}
-                                        @hasanyrole('admin|hr|spv|branch-manager')
+                                        @hasanyrole('admin|hr|spv|branch-manager|manager')
                                             <td style="color: var(--bs-body-color);">{{ $key->getKaryawan->nama_karyawan }}
                                             </td>
                                         @endhasanyrole

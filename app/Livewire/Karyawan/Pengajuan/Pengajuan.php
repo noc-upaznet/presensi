@@ -353,7 +353,7 @@ class Pengajuan extends Component
         } elseif ($user->hasRole('admin')) {
             $karyawanIdList = M_DataKaryawan::where('entitas', $entitas)->pluck('id');
             $query->whereIn('karyawan_id', $karyawanIdList);
-        } elseif ($user->hasRole('spv')) {
+        } elseif ($user->hasRole(['spv', 'manager'])) {
             $dataKaryawan = M_DataKaryawan::where('user_id', $user->id)->first();
             if ($dataKaryawan) {
 

@@ -286,7 +286,7 @@ class RiwayatPresensiStaff extends Component
         // =========================================
         // ROLE FILTER
         // =========================================
-        if ($user->hasRole('spv')) {
+        if ($user->hasRole(['spv', 'manager'])) {
 
             if ($divisi === 'NOC') {
                 $query->whereHas('getUser', function ($q) use ($divisi) {
@@ -302,6 +302,7 @@ class RiwayatPresensiStaff extends Component
                 // dd($jabatan);
                 $query->whereHas('getUser', function ($q) use ($entitas) {
                     $q->whereRaw('UPPER(entitas) = ?', [strtoupper($entitas)])
+                        ->whereIn(DB::raw('UPPER(level)'), ['STAFF'])
                         ->whereIn(DB::raw('UPPER(jabatan)'), ['Sales Marketing', 'GO']);
                 });
             } elseif (strtoupper($divisi) === 'TEKNISI' && strtoupper($entitas) === 'UNR') {

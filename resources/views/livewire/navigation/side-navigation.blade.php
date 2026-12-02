@@ -66,7 +66,7 @@
                     </li>
                 @endcan
 
-                @hasanyrole('user|spv|branch-manager')
+                @hasanyrole('user|spv|branch-manager|manager')
                     <li class="nav-item">
                         <a href="{{ route('clock-in') }}"
                             class="nav-link {{ request()->routeIs('clock-in') ? 'active' : '' }}">
@@ -163,7 +163,7 @@
                         </a>
                     </li>
                 @endcan
-                @hasanyrole('spv|hr')
+                @hasanyrole('spv|hr|manager')
                     <li class="nav-item">
                         <a href="{{ route('riwayat-presensi-staff') }}"
                             class="nav-link {{ request()->routeIs('riwayat-presensi-staff') ? 'active' : '' }}">
