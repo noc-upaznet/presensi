@@ -3,8 +3,21 @@
         <h4 class="mb-4" style="color: var(--bs-body-color);">Permissions</h4>
         {{-- <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalAdd"><i class="fa-solid fa-plus"></i> Tambah Permissions</button> --}}
         <button class="btn btn-sm btn-primary" wire:click="$dispatch('modal-permission', { action: 'show' })"><i
-            class="bi bi-plus-circle me-1"></i> Tambah Permission</button>
-            <!-- /.card-header -->
+                class="bi bi-plus-circle me-1"></i> Tambah Permission</button>
+        <!-- /.card-header -->
+    </div>
+    <div class="d-flex justify-content-between my-2">
+        <div class="d-flex align-items-center">
+            <select class="form-select form-select-sm w-auto me-2" wire:model.live='tableLength'>
+                <option value="10">10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+            </select>
+            <span>entries per page</span>
+        </div>
+        <input type="text" class="form-control form-control-sm w-25" name="search" placeholder="Search..."
+            autocomplete="none" wire:model.live="tableSearch" style="text-security: disc;" wire.ignore>
     </div>
     <table class="table mt-4">
         <thead>
