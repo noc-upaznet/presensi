@@ -16,6 +16,8 @@ class Permissions extends Component
     protected $paginationTheme = 'bootstrap';
 
     public $namePermission = '';
+    public $tableLength = 25;
+    public $tableSearch = '';
 
     public function store()
     {
@@ -70,8 +72,27 @@ class Permissions extends Component
     }
 
 
+    public function updatedTableSearch()
+    {
+        $this->resetPage();
+    }
+
+    public function updatedTableLength()
+    {
+        $this->resetPage();
+    }
+
     public function render()
     {
-        return view('livewire.user.permissions', ['permissions' => Permission::orderBy('name', 'asc')->paginate(10)]);
+        $permissions = Permission::query()
+            ->when($this->tableSearch, function ($query) {
+                $query->where('name', 'like', '%' . $this->tableSearch . '%');
+            })
+            ->orderBy('name', 'asc')
+            ->paginate($this->tableLength);
+
+        return view('livewire.user.permissions', [
+            'permissions' => $permissions,
+        ]);
     }
 }
