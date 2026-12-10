@@ -11,8 +11,8 @@ class KaryawanController extends Controller
     public function index()
     {
         $employees = M_DataKaryawan::with('villageDomisili.district.regency.province')
-            ->where('status_karyawan', '!=', 'NONAKTIF')
-            ->select('id', 'nama_karyawan', 'nik', 'jenis_kelamin', 'tempat_lahir', 'tanggal_lahir', 'divisi', 'level', 'entitas', 'alamat_domisili', 'village_id_domisili')
+            // ->where('status_karyawan', '!=', 'NONAKTIF')
+            ->select('id', 'nama_karyawan', 'nik', 'jenis_kelamin', 'tempat_lahir', 'tanggal_lahir', 'divisi', 'level', 'entitas', 'alamat_domisili', 'village_id_domisili', 'status_karyawan')
             ->get();
 
         return response()->json($employees);
