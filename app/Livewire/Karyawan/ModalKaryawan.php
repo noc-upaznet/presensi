@@ -442,11 +442,17 @@ class ModalKaryawan extends Component
             'insentif_tot' => $this->form->insentif_tot,
         ];
         // dd($data);
-        User::where('id', $ticket->user_id)->update([
+        $userData = [
             'name' => $this->form->nama_karyawan,
             'email' => $this->form->email,
             'current_role' => strtolower($this->form->level) === 'staff' ? 'user' : strtolower($this->form->level),
-        ]);
+        ];
+
+        if ($this->form->status_karyawan === 'NONAKTIF') {
+            $userData['status'] = 0;
+        }
+
+        User::where('id', $ticket->user_id)->update($userData);
         $ticket->update($data);
 
         $this->form->reset();
