@@ -72,41 +72,22 @@
 
     <div class="container mt-4">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 lembur-header">
-            @hasanyrole('user|spv|hr|branch-manager|manager')
-                <button class="btn btn-primary" wire:click="showAdd">
-                    <i class="bi bi-plus"></i> Tambah
-                </button>
-                <div class="d-flex gap-2" align="right">
-                    <select class="form-select" wire:model.lazy="filterPengajuan" style="width: 150px;">
-                        <option value="">Pilih Status</option>
-                        <option value="0">Menunggu</option>
-                        <option value="1">Diterima</option>
-                        <option value="2">Ditolak</option>
-                    </select>
+            {{-- @hasanyrole('user|spv|hr|branch-manager|manager') --}}
+            <button class="btn btn-primary" wire:click="showAdd">
+                <i class="bi bi-plus"></i> Tambah
+            </button>
+            <div class="d-flex gap-2" align="right">
+                <select class="form-select" wire:model.lazy="filterPengajuan" style="width: 150px;">
+                    <option value="">Pilih Status</option>
+                    <option value="0">Menunggu</option>
+                    <option value="1">Diterima</option>
+                    <option value="2">Ditolak</option>
+                </select>
 
-                    <input type="month" class="form-control" style="width: 150px;" id="bulanPicker" placeholder="Bulan"
-                        wire:model.lazy="filterBulan">
-                </div>
-            @endhasanyrole
-            @role('admin')
-                <div class="d-flex gap-2">
-                    {{-- <select class="form-select" wire:model.lazy="selectedKaryawan" style="width: 200px;">
-                        <option value="">Pilih Karyawan</option>
-                        @foreach ($karyawanList as $karyawan)
-                            <option value="{{ $karyawan->nama_karyawan }}">{{ $karyawan->nama_karyawan }}</option>
-                        @endforeach
-                    </select> --}}
-                    <select class="form-select" wire:model.lazy="filterPengajuan" style="width: 150px;">
-                        <option value="">Pilih Status</option>
-                        <option value="0">Menunggu</option>
-                        <option value="1">Diterima</option>
-                        <option value="2">Ditolak</option>
-                    </select>
-
-                    <input type="month" class="form-control" style="width: 150px;" id="bulanPicker" placeholder="Bulan"
-                        wire:model.lazy="filterBulan">
-                </div>
-            @endrole
+                <input type="month" class="form-control" style="width: 150px;" id="bulanPicker" placeholder="Bulan"
+                    wire:model.lazy="filterBulan">
+            </div>
+            {{-- @endhasanyrole --}}
         </div>
         <div class="card shadow-sm p-4 rounded" style="background-color: var(--bs-body-bg);">
             <div class="mb-4">
@@ -128,7 +109,7 @@
                         <thead>
                             <tr>
                                 <th>Tanggal</th>
-                                @hasanyrole('admin|hr')
+                                @hasanyrole('admin|manager-hc')
                                     <th>Nama Karyawan</th>
                                 @endhasanyrole
                                 <th>Keterangan</th>

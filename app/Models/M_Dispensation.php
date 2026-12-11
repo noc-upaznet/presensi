@@ -45,4 +45,20 @@ class M_Dispensation extends Model
         // Pengaju harus user atau spv
         return $this->pengajuRole('user') || $this->pengajuRole('spv') || $this->pengajuRole('branch-manager') || $this->pengajuRole('hr');
     }
+
+    public function canShowApproveButton($user = null): bool
+    {
+        $user = $user ?? auth()->user();
+
+        // Jika tidak login atau pengajuan sudah final (disetujui/ditolak)
+        if (! $user || $this->status != 0) {
+            return false;
+        }
+
+        if ($user->can('approve-hr')) {
+            return $this->approve_hr == 0;
+        }
+
+        return false;
+    }
 }
