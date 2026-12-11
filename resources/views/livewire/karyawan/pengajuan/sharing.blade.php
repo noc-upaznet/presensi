@@ -109,7 +109,7 @@
                         <thead>
                             <tr>
                                 <th>Tanggal</th>
-                                @hasanyrole('admin|manager-hc')
+                                @hasanyrole('admin|manager-hc|manager-services|manager-finance|manager-marketing|manager-teknis')
                                     <th>Nama Karyawan</th>
                                 @endhasanyrole
                                 <th>Keterangan</th>
@@ -129,7 +129,7 @@
                                 @foreach ($datas as $key)
                                     <tr>
                                         <td style="color: var(--bs-body-color);">{{ $key->date }}</td>
-                                        @hasanyrole('admin|hr')
+                                        @hasanyrole('admin|manager-hc|manager-services|manager-finance|manager-marketing|manager-teknis')
                                             <td style="color: var(--bs-body-color);">{{ $key->getKaryawan->nama_karyawan }}
                                             </td>
                                         @endhasanyrole
