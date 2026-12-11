@@ -72,7 +72,7 @@
 
     <div class="container mt-4">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 lembur-header">
-            {{-- @hasanyrole('user|spv|branch-manager|manager-hc|manager-finance|manager-marketing|manager-services|manager-teknis') --}}
+            {{-- @hasanyrole('user|spv|hr|branch-manager|manager') --}}
             <button class="btn btn-primary" wire:click="showAdd">
                 <i class="bi bi-plus"></i> Tambah
             </button>
@@ -119,7 +119,7 @@
                         <thead>
                             <tr>
                                 <th>Tanggal</th>
-                                @hasanyrole('admin|manager-hc|manager-services|manager-finance|manager-marketing|manager-teknis')
+                                @hasanyrole('admin|hr')
                                     <th>Nama Karyawan</th>
                                 @endhasanyrole
                                 <th>Jenis</th>
@@ -141,7 +141,7 @@
                                 @foreach ($pengajuanDispens as $key)
                                     <tr>
                                         <td style="color: var(--bs-body-color);">{{ $key->date }}</td>
-                                        @hasanyrole('admin|manager-hc|manager-services|manager-finance|manager-marketing|manager-teknis')
+                                        @hasanyrole('admin|hr')
                                             <td style="color: var(--bs-body-color);">{{ $key->getKaryawan->nama_karyawan }}
                                             </td>
                                         @endhasanyrole
@@ -190,16 +190,21 @@
                                             @endif
                                         </td>
                                         <td class="text-center" style="color: var(--bs-body-color);">
-                                            @if ($key->canShowApproveButton())
-                                                <button class="btn btn-sm btn-primary text-white mb-2"
-                                                    wire:click="updateStatus({{ $key->id }}, 1)">
-                                                    <i class="bi bi-check-square"></i>
-                                                </button>
-                                                <button class="btn btn-sm btn-danger text-white mb-2"
-                                                    wire:click="updateStatus({{ $key->id }}, 2)">
-                                                    <i class="bi bi-x-square"></i>
-                                                </button>
-                                            @endif
+                                            @role('hr')
+                                                @if ($key->canBeApprovedByHr())
+                                                    <button class="btn btn-sm btn-primary text-white mb-2"
+                                                        wire:click="updateStatus({{ $key->id }}, 1)">
+                                                        <i class="bi bi-check-square"></i>
+                                                    </button>
+                                                    <button class="btn btn-sm btn-danger text-white mb-2"
+                                                        wire:click="updateStatus({{ $key->id }}, 2)">
+                                                        <i class="bi bi-x-square"></i>
+                                                    </button>
+                                                    {{-- <button class="btn btn-sm btn-danger mb-2" wire:click="$dispatch('modal-confirm-delete', { id: '{{ Crypt::encrypt($key->id) }}', action: 'show' })">
+                                                        <i class="bi bi-trash"></i>
+                                                    </button> --}}
+                                                @endif
+                                            @endrole
                                             @can('pengajuan-edit')
                                                 @if ($key->approve_spv == 0 && $key->approve_hr == 0)
                                                     <button class="btn btn-sm btn-warning mb-2"

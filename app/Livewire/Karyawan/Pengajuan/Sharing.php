@@ -135,42 +135,34 @@ class Sharing extends Component
     public function updateStatus($id, $status = null)
     {
         $pengajuan = M_Sharing::find($id);
-        if (! $pengajuan) {
+        // dd($pengajuan);
+        if (!$pengajuan) {
             return;
         }
 
         $user = Auth::user();
 
         // === HR approval ===
-        if (! $user->can('approve-hr')) {
-            $this->dispatch('swal', params: [
-                'title' => 'Tidak Diizinkan',
-                'icon'  => 'error',
-                'text'  => 'Kamu tidak memiliki izin untuk menyetujui pengajuan ini.',
-            ]);
-            return;
-        }
+        if ($user->hasRole('manager-hc')) {
+            if ($status == 1) {
+                $pengajuan->approve_hr = 1;
+                $pengajuan->status     = 1;
 
-        if ($status == 1) {
-            $pengajuan->approve_hr = 1;
-            $pengajuan->status     = 1;
+                $this->dispatch('swal', params: [
+                    'title' => 'Approved',
+                    'icon'  => 'success',
+                    'text'  => 'Berhasil menyetujui pengajuan.'
+                ]);
+            } elseif ($status == 2) {
+                $pengajuan->approve_hr = 2;
+                $pengajuan->status     = 2;
 
-            $this->dispatch('swal', params: [
-                'title' => 'Approved',
-                'icon'  => 'success',
-                'text'  => 'Berhasil menyetujui pengajuan.',
-            ]);
-        } elseif ($status == 2) {
-            $pengajuan->approve_hr = 2;
-            $pengajuan->status     = 2;
-
-            $this->dispatch('swal', params: [
-                'title' => 'Rejected',
-                'icon'  => 'error',
-                'text'  => 'Berhasil menolak pengajuan.',
-            ]);
-        } else {
-            return;
+                $this->dispatch('swal', params: [
+                    'title' => 'Rejected',
+                    'icon'  => 'error',
+                    'text'  => 'Berhasil menolak pengajuan.'
+                ]);
+            }
         }
 
         $pengajuan->save();
@@ -312,7 +304,7 @@ class Sharing extends Component
         $entitas = session('selected_entitas', 'UHO'); // default ke 'UHO'
 
         // User biasa → hanya lihat datanya sendiri
-        if ($user->hasRole('user|branch-manager|spv')) {
+        if ($user->hasRole('user|branch-manager|spv|manager-marketing|manager-teknis|manager-services|manager-finance')) {
             $dataKaryawan = M_DataKaryawan::where('user_id', $user->id)->first();
             if ($dataKaryawan) {
                 $query->where('karyawan_id', $dataKaryawan->id);

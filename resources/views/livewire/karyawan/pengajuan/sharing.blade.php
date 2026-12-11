@@ -109,7 +109,7 @@
                         <thead>
                             <tr>
                                 <th>Tanggal</th>
-                                @hasanyrole('admin|manager-hc|manager-services|manager-finance|manager-marketing|manager-teknis')
+                                @hasanyrole('admin|hr')
                                     <th>Nama Karyawan</th>
                                 @endhasanyrole
                                 <th>Keterangan</th>
@@ -129,7 +129,7 @@
                                 @foreach ($datas as $key)
                                     <tr>
                                         <td style="color: var(--bs-body-color);">{{ $key->date }}</td>
-                                        @hasanyrole('admin|manager-hc|manager-services|manager-finance|manager-marketing|manager-teknis')
+                                        @hasanyrole('admin|hr')
                                             <td style="color: var(--bs-body-color);">{{ $key->getKaryawan->nama_karyawan }}
                                             </td>
                                         @endhasanyrole
@@ -165,16 +165,18 @@
                                             @endif
                                         </td>
                                         <td class="text-center" style="color: var(--bs-body-color);">
-                                            @if ($key->canShowApproveButton())
-                                                <button class="btn btn-sm btn-primary text-white mb-2"
-                                                    wire:click="updateStatus({{ $key->id }}, 1)">
-                                                    <i class="bi bi-check-square"></i>
-                                                </button>
-                                                <button class="btn btn-sm btn-danger text-white mb-2"
-                                                    wire:click="updateStatus({{ $key->id }}, 2)">
-                                                    <i class="bi bi-x-square"></i>
-                                                </button>
-                                            @endif
+                                            @role('hr')
+                                                @if ($key->canBeApprovedByHr())
+                                                    <button class="btn btn-sm btn-primary text-white mb-2"
+                                                        wire:click="updateStatus({{ $key->id }}, 1)">
+                                                        <i class="bi bi-check-square"></i>
+                                                    </button>
+                                                    <button class="btn btn-sm btn-danger text-white mb-2"
+                                                        wire:click="updateStatus({{ $key->id }}, 2)">
+                                                        <i class="bi bi-x-square"></i>
+                                                    </button>
+                                                @endif
+                                            @endrole
                                             @can('pengajuan-edit')
                                                 @if ($key->approve_hr == 0)
                                                     <button class="btn btn-sm btn-warning mb-2"
