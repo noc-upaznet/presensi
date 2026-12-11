@@ -74,7 +74,7 @@
     </div>
 
     <div class="container mt-4">
-        @hasanyrole('user|spv|branch-manager|manager-marketing|manager-teknis|manager-hc')
+        @can('pengajuan-create')
             <div class="d-flex justify-content-between align-items-center mb-3 pengajuan-table-controls flex-wrap">
                 <button class="btn btn-primary mb-2 me-2" wire:click="showAdd">
                     <i class="bi bi-plus"></i> Tambah
@@ -93,7 +93,7 @@
                     {{-- <button class="btn btn-light">Pilih Waktu</button> --}}
                 </div>
             </div>
-        @endhasanyrole
+        @endcan
         @role('admin')
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <div class="d-flex gap-2">
@@ -136,7 +136,7 @@
                         <thead>
                             <tr>
                                 <th>Tanggal</th>
-                                @hasanyrole('admin|spv|branch-manager|manager-marketing|manager-teknis|manager-hc')
+                                @hasanyrole('admin|spv|branch-manager|manager-marketing|manager-teknis|manager-hc|manager-services|manager-finance')
                                     <th>Nama</th>
                                 @endhasanyrole
                                 <th>Pengajuan</th>
@@ -160,7 +160,7 @@
                                 @foreach ($pengajuans as $key)
                                     <tr>
                                         <td style="color: var(--bs-body-color);">{{ $key->tanggal }}</td>
-                                        @hasanyrole('admin|spv|branch-manager|manager-marketing|manager-teknis|manager-hc')
+                                        @hasanyrole('admin|spv|branch-manager|manager-marketing|manager-teknis|manager-hc|manager-services|manager-finance')
                                             <td style="color: var(--bs-body-color);">{{ $key->getKaryawan->nama_karyawan }}
                                             </td>
                                         @endhasanyrole

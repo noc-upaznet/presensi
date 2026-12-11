@@ -72,7 +72,7 @@
 
     <div class="container mt-4">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 lembur-header">
-            @hasanyrole('user|spv|hr|branch-manager|manager')
+            @can('pengajuan-create')
                 <button class="btn btn-primary" wire:click="showAdd">
                     <i class="bi bi-plus"></i> Tambah
                 </button>
@@ -87,7 +87,7 @@
                     <input type="month" class="form-control" style="width: 150px;" id="bulanPicker" placeholder="Bulan"
                         wire:model.lazy="filterBulan">
                 </div>
-            @endhasanyrole
+            @endcan
             @role('admin')
                 <div class="d-flex gap-2">
                     <select class="form-select" wire:model.lazy="selectedKaryawan" style="width: 200px;">
@@ -130,7 +130,7 @@
                             <tr>
                                 <th>Tanggal</th>
                                 {{-- <th>Diajukan Pada</th> --}}
-                                @hasanyrole('admin|hr|spv|branch-manager|manager-hc')
+                                @hasanyrole('admin|hr|spv|branch-manager|manager-hc|manager-services|manager-finance|manager-marketing|manager-teknis')
                                     <th>Nama Karyawan</th>
                                 @endhasanyrole
                                 <th>Jenis Lembur</th>
@@ -153,7 +153,7 @@
                                     <tr>
                                         <td style="color: var(--bs-body-color);">{{ $key->tanggal }}</td>
                                         {{-- <td style="color: var(--bs-body-color);">{{ $key->created_at }}</td> --}}
-                                        @hasanyrole('admin|hr|spv|branch-manager|manager-hc')
+                                        @hasanyrole('admin|hr|spv|branch-manager|manager-hc|manager-services|manager-finance|manager-marketing|manager-teknis')
                                             <td style="color: var(--bs-body-color);">{{ $key->getKaryawan->nama_karyawan }}
                                             </td>
                                         @endhasanyrole
