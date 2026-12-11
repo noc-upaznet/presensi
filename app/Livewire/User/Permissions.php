@@ -16,6 +16,8 @@ class Permissions extends Component
     protected $paginationTheme = 'bootstrap';
 
     public $namePermission = '';
+    public $deleteId = null;
+    public $deleteName = '';
     public $tableLength = 25;
     public $tableSearch = '';
 
@@ -59,13 +61,86 @@ class Permissions extends Component
         $this->dispatch('modal-permission', action: 'hide');
     }
 
-    public function delete($id)
+    public function confirmDelete($id)
     {
-        Permission::find(Crypt::decrypt($id))->delete();
+        $permissionId = is_numeric($id) ? (int) $id : null;
+
+        if ($permissionId === null) {
+            try {
+                $permissionId = Crypt::decrypt($id);
+            } catch (\Throwable $e) {
+                $this->dispatch('swal', params: [
+                    'title' => 'Gagal',
+                    'html'  => 'ID permission tidak valid.',
+                    'icon'  => 'error',
+                ]);
+                return;
+            }
+        }
+
+        $permission = Permission::find($permissionId);
+
+        if (! $permission) {
+            $this->dispatch('swal', params: [
+                'title' => 'Gagal',
+                'html'  => 'Permission tidak ditemukan.',
+                'icon'  => 'error',
+            ]);
+            return;
+        }
+
+        $this->deleteId   = $permission->id;
+        $this->deleteName = $permission->name;
+        $this->dispatch('modal-confirm-delete-permission', action: 'show');
+    }
+
+    public function delete($id = null)
+    {
+        $permissionId = $this->deleteId;
+
+        if (! $permissionId && $id && $id !== 'undefined') {
+            if (is_numeric($id)) {
+                $permissionId = (int) $id;
+            } else {
+                try {
+                    $permissionId = Crypt::decrypt($id);
+                } catch (\Throwable $e) {
+                    $permissionId = null;
+                }
+            }
+        }
+
+        if (! $permissionId) {
+            $this->dispatch('swal', params: [
+                'title' => 'Gagal',
+                'html'  => 'Permission tidak ditemukan.',
+                'icon'  => 'error',
+            ]);
+            $this->reset(['deleteId', 'deleteName']);
+            $this->dispatch('modal-confirm-delete-permission', action: 'hide');
+            return;
+        }
+
+        $permission = Permission::find($permissionId);
+
+        if (! $permission) {
+            $this->dispatch('swal', params: [
+                'title' => 'Gagal',
+                'html'  => 'Permission tidak ditemukan.',
+                'icon'  => 'error',
+            ]);
+            $this->reset(['deleteId', 'deleteName']);
+            $this->dispatch('modal-confirm-delete-permission', action: 'hide');
+            return;
+        }
+
+        $permission->delete();
+        $this->reset(['deleteId', 'deleteName']);
+
         $this->dispatch('swal', params: [
             'title' => 'Success',
-            'html' => 'Permission deleted successfully',
-            'icon' => 'success',
+            'html'  => 'Permission deleted successfully',
+            'icon'  => 'success',
         ]);
         $this->dispatch('update-permission');
         $this->dispatch('modal-confirm-delete-permission', action: 'hide');

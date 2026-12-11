@@ -8,6 +8,19 @@
         Role</button>
             <!-- /.card-header -->
     </div>
+    <div class="d-flex justify-content-between my-2">
+        <div class="d-flex align-items-center">
+            <select class="form-select form-select-sm w-auto me-2" wire:model.live="tableLength">
+                <option value="10">10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+            </select>
+            <span>entries per page</span>
+        </div>
+        <input type="text" class="form-control form-control-sm w-25" name="search" placeholder="Search..."
+            autocomplete="off" wire:model.live.debounce.300ms="tableSearch">
+    </div>
     <table class="table mt-4">
         <thead>
             <tr>
@@ -17,7 +30,7 @@
         </thead>
         <tbody>
             @foreach ($roles as $role)
-                <tr>
+                <tr wire:key="role-{{ $role->id }}">
                     <td>{{ $role->name }}</td>
                     <td>
                         <button class="btn btn-warning btn-sm mt-1" data-bs-toggle="tooltip" data-bs-placement="top"
@@ -26,7 +39,7 @@
 
                         <button class="btn btn-sm btn-danger mt-1" data-bs-toggle="tooltip" data-bs-placement="top"
                             data-bs-title="Delete"
-                            wire:click='$dispatch("modal-confirm-delete-role",{ id:"{{ Crypt::encrypt($role->id) }}",action:"show"})'><i
+                            wire:click="confirmDelete({{ $role->id }})"><i
                                 class="bi bi-trash"></i></button>
                     </td>
                 </tr>
@@ -109,13 +122,13 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
-                    Anda yakin ingin menghapus role ini?
+                    Anda yakin ingin menghapus role <strong>{{ $deleteName }}</strong>?
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
-                    <button type="button" class="btn btn-danger" wire:ignore.self id="btn-confirm-delete-role"
-                        wire:loading.attr="disabled">
-                        <div wire:loading class="spinner-border spinner-border-sm" role="status">
+                    <button type="button" class="btn btn-danger" id="btn-confirm-delete-role"
+                        wire:click="delete" wire:target="delete" wire:loading.attr="disabled">
+                        <div wire:loading wire:target="delete" class="spinner-border spinner-border-sm" role="status">
                             <span class="visually-hidden">Loading...</span>
                         </div>
                         Ya, Hapus
@@ -180,8 +193,12 @@
     }
 
     Livewire.on('modal-confirm-delete-role', (event) => {
-        $('#modal-confirm-delete-role').modal(event.action);
-        $('#btn-confirm-delete-role').attr('wire:click', 'delete("' + event.id + '")');
+        const action = event?.action ?? event?.[0]?.action;
+        if (action === 'show') {
+            $('#modal-confirm-delete-role').modal('show');
+        } else {
+            $('#modal-confirm-delete-role').modal('hide');
+        }
     });
 </script>
 @endpush

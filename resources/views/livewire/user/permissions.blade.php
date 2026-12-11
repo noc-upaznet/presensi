@@ -28,7 +28,7 @@
         </thead>
         <tbody>
             @foreach ($permissions as $permission)
-                <tr>
+                <tr wire:key="permission-{{ $permission->id }}">
                     <td>{{ $permission->name }}</td>
                     <td>
                         <button class="btn btn-warning btn-sm" data-bs-toggle="tooltip" data-bs-placement="top"
@@ -37,7 +37,7 @@
 
                         <button class="btn btn-sm btn-danger" data-bs-toggle="tooltip" data-bs-placement="top"
                             data-bs-title="Delete"
-                            wire:click="dispatch('modal-confirm-delete-permission',{action:'show',id:'{{ Crypt::encrypt($permission->id) }}'})"><i
+                            wire:click="confirmDelete({{ $permission->id }})"><i
                                 class="bi bi-trash"></i></button>
                     </td>
                 </tr>
@@ -89,13 +89,13 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
-                    Anda yakin ingin menghapus permission ini?
+                    Anda yakin ingin menghapus permission <strong>{{ $deleteName }}</strong>?
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
-                    <button type="button" class="btn btn-danger" wire:ignore.self id="btn-confirm-delete-permission"
-                        wire:loading.attr="disabled">
-                        <div wire:loading class="spinner-border spinner-border-sm" role="status">
+                    <button type="button" class="btn btn-danger" id="btn-confirm-delete-permission"
+                        wire:click="delete" wire:target="delete" wire:loading.attr="disabled">
+                        <div wire:loading wire:target="delete" class="spinner-border spinner-border-sm" role="status">
                             <span class="visually-hidden">Loading...</span>
                         </div>
                         Ya, Hapus
@@ -121,10 +121,10 @@
             $('#modal-permission').modal(e.action);
         });
 
-        Livewire.on('modal-confirm-delete-permission', (e) => {
-            if (e.action == 'show') {
+        $wire.on('modal-confirm-delete-permission', (e) => {
+            const action = e?.action ?? e?.[0]?.action;
+            if (action === 'show') {
                 $('#modal-confirm-delete-permission').modal('show');
-                $('#btn-confirm-delete-permission').attr('wire:click', 'delete("' + e.id + '")');
             } else {
                 $('#modal-confirm-delete-permission').modal('hide');
             }

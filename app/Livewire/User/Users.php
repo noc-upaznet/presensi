@@ -4,9 +4,11 @@ namespace App\Livewire\User;
 
 use App\Livewire\Forms\UserForm;
 use App\Models\Branch;
+use App\Models\M_Divisi;
 use App\Models\M_Entitas;
 use App\Models\User;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
@@ -23,6 +25,7 @@ class Users extends Component
     public $user_roles;
     public $user_permissions;
     public $user_branches;
+    public $list_divisi = [];
 
     public $tableLength = 25;
     public $tableSearch = '';
@@ -69,13 +72,26 @@ class Users extends Component
 
     public function showEdit($id)
     {
+        $userId = Crypt::decrypt($id);
+        $user = User::find($userId);
+
         $this->form->resetValidation();
-        $this->form->fill(User::find(Crypt::decrypt($id))->toArray());
-        $this->form->user_roles = User::find(Crypt::decrypt($id))->getRoleNames();
-        $this->form->user_permissions = User::find(Crypt::decrypt($id))->getPermissionNames();
-        $this->form->user_branches = User::find(Crypt::decrypt($id))->branches()->pluck('id');
-        // dd($this->form->user_branches);
-        $this->dispatch('modal-edit-user', action: 'show', user_roles: $this->form->user_roles, user_branches: $this->form->user_branches);
+        $this->form->fill($user->toArray());
+        $this->form->user_roles = $user->getRoleNames();
+        $this->form->user_permissions = $user->getPermissionNames();
+        $this->form->user_branches = $user->branches()->pluck('id');
+        $this->form->user_divisi = DB::table('user_divisi')
+            ->where('user_id', $userId)
+            ->pluck('divisi')
+            ->toArray();
+
+        $this->dispatch(
+            'modal-edit-user',
+            action: 'show',
+            user_roles: $this->form->user_roles,
+            user_branches: $this->form->user_branches,
+            user_divisi: $this->form->user_divisi
+        );
     }
 
     public function edit()
@@ -85,6 +101,7 @@ class Users extends Component
             'email' => 'required|email',
             'user_roles' => 'required',
             'user_branches' => 'required',
+            'user_divisi' => 'nullable|array',
             'status' => 'required'
         ]);
 
@@ -98,6 +115,19 @@ class Users extends Component
         $user->syncRoles($this->form->user_roles);
         $user->syncPermissions($this->form->user_permissions);
         $user->assignBranch($this->form->user_branches);
+
+        DB::table('user_divisi')->where('user_id', $user->id)->delete();
+        if (!empty($this->form->user_divisi)) {
+            $insertDivisi = collect($this->form->user_divisi)->map(fn($divisi) => [
+                'user_id' => $user->id,
+                'divisi' => $divisi,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ])->toArray();
+
+            DB::table('user_divisi')->insert($insertDivisi);
+        }
+
         $this->form->reset();
         $this->dispatch('swal', params: [
             'title' => 'User Updated',
@@ -152,6 +182,7 @@ class Users extends Component
         $this->user_roles = Role::pluck('name', 'name')->all();
         $this->user_permissions = Permission::pluck('name', 'name')->all();
         $this->user_branches = M_Entitas::pluck('nama', 'id')->all();
+        $this->list_divisi = M_Divisi::orderBy('nama', 'asc')->pluck('nama')->all();
         // session('selected_entitas', 'UHO');
     }
 
@@ -165,8 +196,15 @@ class Users extends Component
                 'name'
             ], 'like', '%' . $this->tableSearch . '%')
             ->paginate($this->tableLength);
-        // dd($users);
 
-        return view('livewire.user.users', ['users' => $users]);
+        $divisiMap = DB::table('user_divisi')
+            ->whereIn('user_id', $users->pluck('id'))
+            ->get()
+            ->groupBy('user_id');
+
+        return view('livewire.user.users', [
+            'users' => $users,
+            'divisiMap' => $divisiMap,
+        ]);
     }
 }

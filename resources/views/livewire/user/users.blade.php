@@ -32,6 +32,7 @@
                 <th scope="col">Cabang</th>
                 <th scope="col">Role</th>
                 <th scope="col">Permission</th>
+                <th scope="col">Multi Divisi</th>
                 <th scope="col">Status</th>
                 <th scope="col">Action</th>
             </tr>
@@ -64,6 +65,11 @@
                             <label class="badge text-bg-primary">{{ $permission }}</label>
                         @endforeach
                     @endif
+                </td>
+                <td>
+                    @foreach ($divisiMap[$user->id] ?? [] as $div)
+                        <label class="badge text-bg-info">{{ $div->divisi }}</label>
+                    @endforeach
                 </td>
                 <td>
                     @if ($user->status == 1)
@@ -347,6 +353,25 @@
                 </div>
 
                 <div class="mb-3">
+                    <label class="form-label">Multi Divisi:</label>
+                    <div wire:ignore>
+                        <select name="divisi[]" wire:model='form.user_divisi'
+                            id="select-divisi-modal-edit-user"
+                            class="w-100 form-select @error('form.user_divisi') is-invalid @enderror"
+                            multiple="multiple">
+                            @foreach ($list_divisi as $div)
+                                <option value="{{ $div }}">
+                                    {{ $div }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @error('form.user_divisi')
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="mb-3">
                     <label class="form-label">Status:</label>
                     <div wire:ignore>
                         <select name="status" wire:model='form.status' id="status"
@@ -381,85 +406,6 @@
 <div class="modal fade" id="modal-confirm-delete" tabindex="-1" wire:ignore.self data-bs-backdrop="static"
     data-bs-keyboard="false" aria-hidden="true">
     <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Perhatian!</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                Anda yakin ingin menghapus user ini?
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
-                <button type="button" class="btn btn-danger" wire:ignore.self id="btn-confirm-delete"
-                    wire:loading.attr="disabled">
-                    <div wire:loading class="spinner-border spinner-border-sm" role="status">
-                        <span class="visually-hidden">Loading...</span>
-                    </div>
-                    Ya, Hapus
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<div class="modal fade" tabindex="-1" wire:ignore.self data-bs-backdrop="static" data-bs-keyboard="false"
-    id="modal-edit-user">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Edit User</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <div class="mb-3">
-                    <label class="form-label">Nama:</label>
-                    <input type="text" name="name" placeholder="Nama" wire:model="form.name"
-                        class="form-control @error('form.name') is-invalid @enderror">
-                    @error('form.name')
-                        <div class="invalid-feedback">{{ $message }}</div>
-                    @enderror
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Email:</label>
-                    <input type="email" name="email" placeholder="Email" wire:model="form.email"
-                        class="form-control @error('form.email') is-invalid @enderror">
-                    @error('form.email')
-                        <div class="invalid-feedback">{{ $message }}</div>
-                    @enderror
-                </div>
-
-                <div class="mb-3">
-                    <label class="form-label">Role:</label>
-                    <select name="roles[]" wire:model='form.user_roles'
-                        class="form-select @error('form.user_roles') is-invalid @enderror" multiple="multiple">
-                        @foreach ($user_roles as $value => $label)
-                            <option value="{{ $value }}">
-                                {{ $label }}
-                            </option>
-                        @endforeach
-                    </select>
-                    @error('form.user_roles')
-                        <div class="invalid-feedback">{{ $message }}</div>
-                    @enderror
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
-                <button type="button" class="btn btn-primary" wire:click='edit' wire:loading.attr="disabled">
-                    <div wire:loading class="spinner-border spinner-border-sm" role="status">
-                        <span class="visually-hidden">Loading...</span>
-                    </div>
-                    <span wire:loading.remove>Simpan</span>
-                    <span wire:loading>Loading...</span>
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-<div class="modal fade" id="modal-confirm-delete" tabindex="-1" wire:ignore.self data-bs-backdrop="static"
-    data-bs-keyboard="false" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title">Perhatian!</h5>
@@ -628,6 +574,30 @@
         }
     });
 
+    $('#modal-edit-user').on('shown.bs.modal', function() {
+        const $select = $('#select-divisi-modal-edit-user');
+
+        if ($select.length) {
+            $select.select2({
+                dropdownParent: $('#modal-edit-user'),
+                placeholder: 'Pilih divisi (opsional)'
+            });
+
+            const livewireInstance = Livewire.find($select.closest('[wire\\:id]').attr('wire:id'));
+            $select.off('change.userDivisi');
+
+            if (livewireInstance) {
+                const selected = livewireInstance.get('form.user_divisi') || [];
+                $select.val(selected).trigger('change');
+            }
+
+            $select.on('change.userDivisi', function() {
+                const selectedValues = ($(this).val() || []);
+                livewireInstance.set('form.user_divisi', selectedValues);
+            });
+        }
+    });
+
     // $('#select-roles-modal-edit-user').select2({
     //     dropdownParent: $('#modal-edit-user'),
 
@@ -654,6 +624,7 @@
     Livewire.on('modal-edit-user', (event) => {
         $('#select-roles-modal-edit-user').val(event.user_roles).trigger('change');
         $('#select-branches-modal-edit-user').val(event.user_branches).trigger('change');
+        $('#select-divisi-modal-edit-user').val(event.user_divisi || []).trigger('change');
         $('#modal-edit-user').modal(event.action);
     });
 

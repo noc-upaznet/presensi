@@ -20,6 +20,10 @@ class Roles extends Component
 
     public $roleName = '';
     public $selectedPermissions = [];
+    public $deleteId = null;
+    public $deleteName = '';
+    public $tableLength = 25;
+    public $tableSearch = '';
 
     public function showAdd()
     {
@@ -76,14 +80,86 @@ class Roles extends Component
         $this->dispatch('modal-role', action: 'hide');
     }
 
-    public function delete($id)
+    public function confirmDelete($id)
     {
-        $role = \Spatie\Permission\Models\Role::find(Crypt::decrypt($id));
+        $roleId = is_numeric($id) ? (int) $id : null;
+
+        if ($roleId === null) {
+            try {
+                $roleId = Crypt::decrypt($id);
+            } catch (\Throwable $e) {
+                $this->dispatch('swal', params: [
+                    'title' => 'Gagal',
+                    'icon'  => 'error',
+                    'text'  => 'ID role tidak valid.',
+                ]);
+                return;
+            }
+        }
+
+        $role = \Spatie\Permission\Models\Role::find($roleId);
+
+        if (! $role) {
+            $this->dispatch('swal', params: [
+                'title' => 'Gagal',
+                'icon'  => 'error',
+                'text'  => 'Role tidak ditemukan.',
+            ]);
+            return;
+        }
+
+        $this->deleteId   = $role->id;
+        $this->deleteName = $role->name;
+        $this->dispatch('modal-confirm-delete-role', action: 'show');
+    }
+
+    public function delete($id = null)
+    {
+        $roleId = $this->deleteId;
+
+        if (! $roleId && $id && $id !== 'undefined') {
+            if (is_numeric($id)) {
+                $roleId = (int) $id;
+            } else {
+                try {
+                    $roleId = Crypt::decrypt($id);
+                } catch (\Throwable $e) {
+                    $roleId = null;
+                }
+            }
+        }
+
+        if (! $roleId) {
+            $this->dispatch('swal', params: [
+                'title' => 'Gagal',
+                'icon'  => 'error',
+                'text'  => 'Role tidak ditemukan.',
+            ]);
+            $this->reset(['deleteId', 'deleteName']);
+            $this->dispatch('modal-confirm-delete-role', action: 'hide');
+            return;
+        }
+
+        $role = \Spatie\Permission\Models\Role::find($roleId);
+
+        if (! $role) {
+            $this->dispatch('swal', params: [
+                'title' => 'Gagal',
+                'icon'  => 'error',
+                'text'  => 'Role tidak ditemukan.',
+            ]);
+            $this->reset(['deleteId', 'deleteName']);
+            $this->dispatch('modal-confirm-delete-role', action: 'hide');
+            return;
+        }
+
         $role->delete();
+        $this->reset(['deleteId', 'deleteName']);
+
         $this->dispatch('swal', params: [
             'title' => 'Role Deleted',
-            'icon' => 'success',
-            'text' => 'Role has been deleted successfully'
+            'icon'  => 'success',
+            'text'  => 'Role has been deleted successfully',
         ]);
         $this->dispatch('update-role');
         $this->dispatch('modal-confirm-delete-role', action: 'hide');
@@ -104,8 +180,25 @@ class Roles extends Component
             $this->permissions[$category] = Permission::orderBy('name', 'asc')->where('name', 'like', $category . '-%')->get();
         }
     }
+    public function updatedTableSearch()
+    {
+        $this->resetPage();
+    }
+
+    public function updatedTableLength()
+    {
+        $this->resetPage();
+    }
+
     public function render()
     {
-        return view('livewire.user.roles', ['roles' =>  \Spatie\Permission\Models\Role::orderBy('name', 'asc')->paginate(10)]);
+        $roles = \Spatie\Permission\Models\Role::query()
+            ->when($this->tableSearch, function ($query) {
+                $query->where('name', 'like', '%' . $this->tableSearch . '%');
+            })
+            ->orderBy('name', 'asc')
+            ->paginate($this->tableLength);
+
+        return view('livewire.user.roles', ['roles' => $roles]);
     }
 }
