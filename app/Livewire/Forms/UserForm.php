@@ -31,5 +31,7 @@ class UserForm extends Form
     #[Validate('required', 'Branches')]
     public $user_branches;
 
+    public $user_divisi = [];
+
     public $status;
 }
