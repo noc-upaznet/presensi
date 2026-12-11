@@ -122,88 +122,88 @@ class Pengajuan extends Component
         }
 
         // 4. FALLBACK: Aturan role lama jika belum diatur di user_divisi
-        if ($user->hasRole('user')) {
+        elseif ($user->hasRole('user')) {
             return $dataKaryawan ? collect([$dataKaryawan->id]) : collect();
         }
 
-        if ($user->hasRole(['admin', 'hr'])) {
-            return M_DataKaryawan::when(! empty($entitasFilter), function ($q) use ($entitasFilter) {
-                $q->whereIn('entitas', $entitasFilter);
-            })->pluck('id');
-        }
+        // if ($user->hasRole(['admin', 'hr'])) {
+        //     return M_DataKaryawan::when(! empty($entitasFilter), function ($q) use ($entitasFilter) {
+        //         $q->whereIn('entitas', $entitasFilter);
+        //     })->pluck('id');
+        // }
 
-        if ($user->hasRole('branch-manager')) {
-            if (! empty($entitasFilter)) {
-                return M_DataKaryawan::whereIn('entitas', $entitasFilter)->pluck('id');
-            }
+        // if ($user->hasRole('branch-manager')) {
+        //     if (! empty($entitasFilter)) {
+        //         return M_DataKaryawan::whereIn('entitas', $entitasFilter)->pluck('id');
+        //     }
 
-            if ($dataKaryawan) {
-                return M_DataKaryawan::where('entitas', $dataKaryawan->entitas)->pluck('id');
-            }
+        //     if ($dataKaryawan) {
+        //         return M_DataKaryawan::where('entitas', $dataKaryawan->entitas)->pluck('id');
+        //     }
 
-            return null;
-        }
+        //     return null;
+        // }
 
-        if ($user->hasRole(['spv', 'manager'])) {
-            if (! $dataKaryawan) {
-                return null;
-            }
+        // if ($user->hasRole(['spv', 'manager'])) {
+        //     if (! $dataKaryawan) {
+        //         return null;
+        //     }
 
-            $divisi      = strtolower($dataKaryawan->divisi);
-            $entitasUser = strtoupper($dataKaryawan->entitas);
+        //     $divisi      = strtolower($dataKaryawan->divisi);
+        //     $entitasUser = strtoupper($dataKaryawan->entitas);
 
-            if ($divisi === 'noc') {
-                return M_DataKaryawan::where('divisi', $dataKaryawan->divisi)->pluck('id');
-            }
+        //     if ($divisi === 'noc') {
+        //         return M_DataKaryawan::where('divisi', $dataKaryawan->divisi)->pluck('id');
+        //     }
 
-            if ($divisi === 'finance' && $entitasUser === 'UNR') {
-                return M_DataKaryawan::where(function ($q) use ($dataKaryawan) {
-                    $q->whereRaw('UPPER(entitas) = ?', ['MC'])
-                        ->orWhere(function ($sub) use ($dataKaryawan) {
-                            $sub->where('divisi', $dataKaryawan->divisi)
-                                ->where('entitas', $dataKaryawan->entitas);
-                        });
-                })->pluck('id');
-            }
+        //     if ($divisi === 'finance' && $entitasUser === 'UNR') {
+        //         return M_DataKaryawan::where(function ($q) use ($dataKaryawan) {
+        //             $q->whereRaw('UPPER(entitas) = ?', ['MC'])
+        //                 ->orWhere(function ($sub) use ($dataKaryawan) {
+        //                     $sub->where('divisi', $dataKaryawan->divisi)
+        //                         ->where('entitas', $dataKaryawan->entitas);
+        //                 });
+        //         })->pluck('id');
+        //     }
 
-            if ($divisi === 'teknisi' && $entitasUser === 'UNR') {
-                return M_DataKaryawan::where(function ($q) use ($dataKaryawan) {
-                    $q->whereRaw('UPPER(entitas) = ?', ['UNR'])
-                        ->whereIn(DB::raw('UPPER(jabatan)'), ['TEKNISI'])
-                        ->orWhere(function ($sub) use ($dataKaryawan) {
-                            $sub->where('divisi', $dataKaryawan->divisi)
-                                ->where('entitas', $dataKaryawan->entitas);
-                        });
-                })->pluck('id');
-            }
+        //     if ($divisi === 'teknisi' && $entitasUser === 'UNR') {
+        //         return M_DataKaryawan::where(function ($q) use ($dataKaryawan) {
+        //             $q->whereRaw('UPPER(entitas) = ?', ['UNR'])
+        //                 ->whereIn(DB::raw('UPPER(jabatan)'), ['TEKNISI'])
+        //                 ->orWhere(function ($sub) use ($dataKaryawan) {
+        //                     $sub->where('divisi', $dataKaryawan->divisi)
+        //                         ->where('entitas', $dataKaryawan->entitas);
+        //                 });
+        //         })->pluck('id');
+        //     }
 
-            if ($divisi === 'sales marketing' && $entitasUser === 'UNB') {
-                return M_DataKaryawan::where(function ($q) use ($dataKaryawan) {
-                    $q->whereRaw('UPPER(entitas) = ?', ['UHO'])
-                        ->whereIn(DB::raw('UPPER(jabatan)'), ['SALES MARKETING'])
-                        ->orWhere(function ($sub) use ($dataKaryawan) {
-                            $sub->where('divisi', $dataKaryawan->divisi)
-                                ->where('entitas', $dataKaryawan->entitas);
-                        });
-                })->pluck('id');
-            }
+        //     if ($divisi === 'sales marketing' && $entitasUser === 'UNB') {
+        //         return M_DataKaryawan::where(function ($q) use ($dataKaryawan) {
+        //             $q->whereRaw('UPPER(entitas) = ?', ['UHO'])
+        //                 ->whereIn(DB::raw('UPPER(jabatan)'), ['SALES MARKETING'])
+        //                 ->orWhere(function ($sub) use ($dataKaryawan) {
+        //                     $sub->where('divisi', $dataKaryawan->divisi)
+        //                         ->where('entitas', $dataKaryawan->entitas);
+        //                 });
+        //         })->pluck('id');
+        //     }
 
-            if ($divisi === 'sales marketing') {
-                return M_DataKaryawan::whereRaw('UPPER(entitas) = ?', [$entitasUser])
-                    ->whereIn(DB::raw('UPPER(jabatan)'), ['SALES MARKETING', 'GO'])
-                    ->pluck('id');
-            }
+        //     if ($divisi === 'sales marketing') {
+        //         return M_DataKaryawan::whereRaw('UPPER(entitas) = ?', [$entitasUser])
+        //             ->whereIn(DB::raw('UPPER(jabatan)'), ['SALES MARKETING', 'GO'])
+        //             ->pluck('id');
+        //     }
 
-            if ($divisi === 'helpdesk') {
-                return M_DataKaryawan::whereRaw('UPPER(entitas) = ?', [$entitasUser])
-                    ->whereIn(DB::raw('UPPER(jabatan)'), ['HELPDESK', 'TEKNISI'])
-                    ->pluck('id');
-            }
+        //     if ($divisi === 'helpdesk') {
+        //         return M_DataKaryawan::whereRaw('UPPER(entitas) = ?', [$entitasUser])
+        //             ->whereIn(DB::raw('UPPER(jabatan)'), ['HELPDESK', 'TEKNISI'])
+        //             ->pluck('id');
+        //     }
 
-            return M_DataKaryawan::where('divisi', $dataKaryawan->divisi)
-                ->where('entitas', $dataKaryawan->entitas)
-                ->pluck('id');
-        }
+        //     return M_DataKaryawan::where('divisi', $dataKaryawan->divisi)
+        //         ->where('entitas', $dataKaryawan->entitas)
+        //         ->pluck('id');
+        // }
 
         if (! empty($entitasFilter)) {
             return M_DataKaryawan::whereIn('entitas', $entitasFilter)->pluck('id');
