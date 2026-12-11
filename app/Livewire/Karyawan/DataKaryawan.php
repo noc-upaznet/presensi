@@ -12,6 +12,7 @@ use App\Models\M_AdditionalDataEmployee;
 use App\Models\M_Dependents;
 use App\Models\M_Dispensation;
 use App\Models\M_Education;
+use App\Models\M_Entitas;
 use App\Models\M_Family;
 use App\Models\M_Lembur;
 use App\Models\M_Pengajuan;
@@ -19,6 +20,7 @@ use App\Models\M_Presensi;
 use App\Models\M_WorkExperience;
 use App\Models\User;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Livewire\WithoutUrlPagination;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -204,29 +206,81 @@ class DataKaryawan extends Component
         );
     }
 
+    // public function render()
+    // {
+    //     $query = M_DataKaryawan::query();
+    //     $user  = auth()->user();
+
+    //     // Data karyawan milik user login
+    //     $karyawanUser = M_DataKaryawan::where('user_id', $user->id)->first();
+
+    //     // Entitas dari session (fallback)
+    //     $selectedEntitas = session('selected_entitas', 'UHO');
+
+    //     if (
+    //         $user->hasRole('spv-teknisi') &&
+    //         $karyawanUser->divisi === 'Teknisi' &&
+    //         $karyawanUser->entitas === 'UNR'
+    //     ) {
+    //         // Tampilkan: Teknisi di UNR
+    //         $query->where('divisi', 'Teknisi')
+    //             ->where('entitas', 'UNR');
+    //     } else {
+    //         if ($selectedEntitas !== 'All Branch') {
+    //             $query->where('entitas', $selectedEntitas);
+    //         }
+    //     }
+
+    //     if (in_array($this->filterStatus, ['PKWT Kontrak', 'Probation', 'OJT', 'NONAKTIF'], true)) {
+    //         $query->where('status_karyawan', $this->filterStatus);
+    //     } elseif ($this->filterStatus === 'Aktif') {
+    //         $query->where('status_karyawan', '!=', 'NONAKTIF');
+    //     }
+
+    //     if ($this->search) {
+    //         $query->where(function ($q) {
+    //             $q->where('nama_karyawan', 'like', '%' . $this->search . '%')
+    //                 ->orWhere('status_karyawan', 'like', '%' . $this->search . '%')
+    //                 ->orWhere('entitas', 'like', '%' . $this->search . '%')
+    //                 ->orWhere('divisi', 'like', '%' . $this->search . '%');
+    //         });
+    //     }
+
+    //     $datas = $query
+    //         ->orderBy($this->sortField, $this->sortDirection)
+    //         ->paginate($this->perPage);
+
+    //     return view('livewire.karyawan.data-karyawan', [
+    //         'datas' => $datas,
+    //     ]);
+    // }
+
     public function render()
     {
         $query = M_DataKaryawan::query();
         $user  = auth()->user();
 
-        // Data karyawan milik user login
-        $karyawanUser = M_DataKaryawan::where('user_id', $user->id)->first();
+        // Ambil entitas dari session, jika kosong cek branch_id user (0 = All Branch)
+        $selectedEntitas = session('selected_entitas');
 
-        // Entitas dari session (fallback)
-        $selectedEntitas = session('selected_entitas', 'UHO');
+        if (empty($selectedEntitas) && $user->branch_id != 0) {
+            $selectedEntitas = M_Entitas::where('id', $user->branch_id)->value('nama');
+        }
 
-        if (
-            $user->hasRole('spv-teknisi') &&
-            $karyawanUser->divisi === 'Teknisi' &&
-            $karyawanUser->entitas === 'UNR'
-        ) {
-            // Tampilkan: Teknisi di UNR
-            $query->where('divisi', 'Teknisi')
-                ->where('entitas', 'UNR');
-        } else {
-            if ($selectedEntitas !== 'All Branch') {
-                $query->where('entitas', $selectedEntitas);
-            }
+        // Terapkan filter entitas jika user bukan All Branch (branch_id != 0) atau ada entitas dipilih di session
+        if (! empty($selectedEntitas) && $selectedEntitas !== 'All Branch') {
+            $query->where('entitas', $selectedEntitas);
+        }
+
+        // Ambil daftar divisi yang dipegang user dari tabel user_divisi
+        $assignedDivisi = DB::table('user_divisi')
+            ->where('user_id', $user->id)
+            ->pluck('divisi')
+            ->toArray();
+
+        // Jika user punya pengaturan multi-divisi, batasi data hanya untuk divisi tersebut
+        if (! empty($assignedDivisi)) {
+            $query->whereIn('divisi', $assignedDivisi);
         }
 
         if (in_array($this->filterStatus, ['PKWT Kontrak', 'Probation', 'OJT', 'NONAKTIF'], true)) {

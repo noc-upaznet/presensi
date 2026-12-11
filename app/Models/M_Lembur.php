@@ -41,73 +41,32 @@ class M_Lembur extends Model
         return optional(optional($this->getKaryawan)->user)->hasRole($role) ?? false;
     }
 
-    public function canBeApprovedBySpv(): bool
+    public function canShowApproveButton($user = null): bool
     {
-        $auth = auth()->user();
+        $user = $user ?? auth()->user();
 
-        // Hanya untuk SPV
-        if (! $auth || ! $auth->hasRole('spv|branch-manager')) {
+        // Jika tidak login atau pengajuan sudah final (disetujui/ditolak)
+        if (! $user || $this->status != 0) {
             return false;
         }
 
-        // Cek status pengajuan dan approve_spv
-        if ($this->status != 0 || $this->approve_spv != 0) {
-            return false;
+        // Urutan prioritas sama persis dengan updateStatus()
+        if ($user->can('approve-admin')) {
+            return empty($this->approve_admin); // true jika masih null atau 0
         }
 
-        // Hanya jika pengaju punya role 'user'
-        return $this->pengajuRole('user');
-    }
-
-    public function canBeApprovedByHr(): bool
-    {
-        $auth = auth()->user();
-
-        // Hanya untuk HR
-        if (! $auth || ! $auth->hasRole('hr')) {
-            return false;
+        if ($user->can('approve-hr')) {
+            return $this->approve_hr == 0;
         }
 
-        // Cek status approval dan status pengajuan
-        if ($this->approve_hr != 0 || $this->status != 0) {
-            return false;
+        if ($user->can('approve-manager')) {
+            return $this->approve_manager == 0;
         }
 
-        // Pengaju harus user atau spv
-        return $this->pengajuRole('user') || $this->pengajuRole('spv') || $this->pengajuRole('branch-manager');
-    }
-
-    public function canBeApprovedByAdmin(): bool
-    {
-        $auth = auth()->user();
-
-        // Hanya untuk admin
-        if (! $auth || ! $auth->hasRole('admin')) {
-            return false;
+        if ($user->can('approve-spv')) {
+            return $this->approve_spv == 0;
         }
 
-        // Hanya kalau pengaju punya role HR
-        // if (! $this->pengajuRole('hr')) {
-        //     return false;
-        // }
-
-        elseif ($this->status != 0) {
-            return false;
-        }
-
-        // Hanya kalau belum diapprove admin
-        return is_null($this->approve_admin);
-    }
-
-
-    public function canBeDeletedByAdmin()
-    {
-        return Auth::user()->current_role === 'admin'
-            && $this->status == 0;
-    }
-
-    public function canBeDeletedBySPV()
-    {
-        return Auth::user()->current_role === 'spv';
+        return false;
     }
 }

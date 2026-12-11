@@ -140,7 +140,7 @@ Route::group(['middleware' => ['auth', 'password.expired', 'session.expired']], 
     Route::get('/detail-data-karyawan/{id}', DetailDataKaryawan::class)->name('karyawan.detail-data-karyawan');
     Route::get('/pembagian-shift', PembagianShift::class)->name('pembagian-shift');
     Route::get('/pembagian-shift/tambah-pembagian-shift', TambahPembagianShift::class)->name('tambah-pembagian-shift');
-    Route::get('/jadwal-shift', JadwalShift::class)->name('jadwal-shift')->middleware('check.jadwal-shift');
+    Route::get('/jadwal-shift', JadwalShift::class)->name('jadwal-shift')->middleware('check.manage-jadwal');
     Route::get('/template-mingguan', TemplateMingguan::class)->name('template-mingguan');
     Route::get('/pengajuan', Pengajuan::class)->name('pengajuan');
     Route::get('/pengajuan-lembur', PengajuanLembur::class)->name('pengajuan-lembur');

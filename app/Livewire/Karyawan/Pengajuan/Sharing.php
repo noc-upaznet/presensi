@@ -316,7 +316,7 @@ class Sharing extends Component
             $query->whereIn('karyawan_id', $karyawanIdList);
 
             // HR → semua karyawan semua entitas
-        } elseif ($user->hasRole('hr')) {
+        } elseif ($user->hasRole('manager-hc')) {
             $karyawanIdList = M_DataKaryawan::where('entitas', $entitas)->pluck('id');
             $query->whereIn('karyawan_id', $karyawanIdList);
         }

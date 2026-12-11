@@ -12,6 +12,7 @@ use App\Models\M_DataKaryawan;
 use App\Models\M_TemplateWeek;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use App\Services\IndonesiaHolidayService;
 use App\Traits\CutoffPayrollTrait;
 use Livewire\Attributes\On;
@@ -57,89 +58,94 @@ class ModalJadwalShift extends Component
 
     public function updatedBulanTahun(IndonesiaHolidayService $holidayService)
     {
-        $user = Auth::user();
+        $this->loadAvailableKaryawans();
+        $this->holidays = $holidayService->getHolidaysByMonth($this->bulan_tahun);
+        $this->selectedKaryawan = null;
+    }
+
+    private function resolveEntitasFilter($user): ?array
+    {
+        // 1. Tentukan daftar entitas yang boleh diakses user
+        $selectedEntitas = session('selected_entitas');
+        $allowedBranches = $user->branches()->pluck('nama')->toArray();
+
+        // Fallback jika relasi branches() kosong tapi user punya branch_id
+        if (empty($allowedBranches) && $user->branch_id != 0 && $user->branch) {
+            $allowedBranches = [$user->branch->nama];
+        }
+
+        // Tentukan array $entitasFilter (null = semua entitas tanpa filter)
+        if ($user->branch_id == 0) {
+            return (! empty($selectedEntitas) && $selectedEntitas !== 'All Branch')
+                ? [$selectedEntitas]
+                : null;
+        }
+
+        return (! empty($selectedEntitas) && in_array($selectedEntitas, $allowedBranches))
+            ? [$selectedEntitas]
+            : $allowedBranches;
+    }
+
+    private function getAccessibleKaryawanIds($user, $dataKaryawan)
+    {
+        $entitasFilter = $this->resolveEntitasFilter($user);
+
+        // 2. Ambil daftar divisi yang dipegang user dari tabel user_divisi
+        $assignedDivisi = DB::table('user_divisi')
+            ->where('user_id', $user->id)
+            ->pluck('divisi')
+            ->toArray();
+
+        // 3. PRIORITAS UTAMA: Jika user punya pengaturan multi-divisi
+        if (! empty($assignedDivisi)) {
+            return M_DataKaryawan::query()
+                ->where(function ($q) use ($assignedDivisi, $entitasFilter) {
+                    $q->whereIn('divisi', $assignedDivisi);
+
+                    if (! empty($entitasFilter)) {
+                        $q->whereIn('entitas', $entitasFilter);
+                    }
+                })
+                // Tetap tampilkan karyawan milik user itu sendiri
+                ->when($dataKaryawan, function ($q) use ($dataKaryawan) {
+                    $q->orWhere('id', $dataKaryawan->id);
+                })
+                ->pluck('id');
+        }
+
+        // 4. FALLBACK: Jika belum diatur di user_divisi
+        if ($user->hasRole('user')) {
+            return $dataKaryawan ? collect([$dataKaryawan->id]) : collect();
+        }
+
+        if (! empty($entitasFilter)) {
+            return M_DataKaryawan::whereIn('entitas', $entitasFilter)->pluck('id');
+        }
+
+        return null;
+    }
+
+    private function loadAvailableKaryawans(): void
+    {
+        $user         = Auth::user();
+        $dataKaryawan = M_DataKaryawan::where('user_id', $user->id)->first();
+        $karyawanIds  = $this->getAccessibleKaryawanIds($user, $dataKaryawan);
 
         // Ambil ID karyawan yang sudah punya jadwal di bulan-tahun tersebut
         $jadwalId = M_Jadwal::where('bulan_tahun', $this->bulan_tahun)
             ->pluck('karyawan_id')
             ->toArray();
-        // dd($jadwalId);
 
-        if ($user->hasAnyRole('spv-teknisi|spv-helpdesk')) {
-            $karyawan = M_DataKaryawan::where('user_id', $user->id)->first();
-
-            $divisi = $karyawan->divisi;
-            $entitas = $karyawan->entitas;
-
-            if ($user->hasRole('spv-helpdesk')) {
-                $query = M_DataKaryawan::whereIn('divisi', ['Helpdesk', 'Teknisi'])
-                    ->where('status_karyawan', '!=', 'NONAKTIF')
-                    ->whereNotIn('id', $jadwalId);
-            } else {
-                $query = M_DataKaryawan::where('divisi', $divisi)
-                    ->where('status_karyawan', '!=', 'NONAKTIF')
-                    ->whereNotIn('id', $jadwalId);
-            }
-
-            $query->where('entitas', $entitas);
-
-            $this->karyawans = $query
-                ->where('status_karyawan', '!=', 'NONAKTIF')
-                ->orderBy('nama_karyawan')
-                ->get();
-        } elseif ($user->hasRole('spv-sales')) {
-            $karyawan = M_DataKaryawan::where('user_id', $user->id)->first();
-
-            $divisi  = $karyawan->divisi;
-            $entitas = $karyawan->entitas;
-            $jabatan = $karyawan->jabatan;
-
-            $query = M_DataKaryawan::whereIn('divisi', [$divisi, 'General Operation'])
-                ->whereIn('jabatan', [$jabatan, 'GO'])
-                ->where('status_karyawan', '!=', 'NONAKTIF')
-                ->whereNotIn('id', $jadwalId);
-
-            if ($entitas === 'UNB') {
-                $query->whereIn('entitas', ['UNB', 'UHO']);
-            } else {
-                $query->where('entitas', $entitas);
-            }
-
-            $this->karyawans = $query
-                ->where('status_karyawan', '!=', 'NONAKTIF')
-                ->orderBy('nama_karyawan')
-                ->get();
-        } elseif ($user->hasAnyRole('admin|hr')) {
-            $entitas = session('selected_entitas', 'UHO');
-            $this->karyawans = M_DataKaryawan::where('entitas', $entitas)
-                ->whereNotIn('id', $jadwalId)
-                ->where('status_karyawan', '!=', 'NONAKTIF')
-                ->orderBy('nama_karyawan')
-                ->get();
-        } elseif ($user->hasRole('spv')) {
-
-            $karyawan = M_DataKaryawan::where('user_id', $user->id)->first();
-
-            $divisi  = $karyawan->divisi;
-            $entitas = $karyawan->entitas;
-
-            $this->karyawans = M_DataKaryawan::where('divisi', $divisi)
-                ->where('entitas', $entitas)
-                ->where('status_karyawan', '!=', 'NONAKTIF')
-                ->whereNotIn('id', $jadwalId)
-                ->orderBy('nama_karyawan')
-                ->get();
-        } elseif ($user->hasRole('branch-manager')) {
-            $karyawan = M_DataKaryawan::where('user_id', $user->id)->first();
-            $entitasUser = M_DataKaryawan::where('user_id', $user->id)->first()->entitas;
-            $this->karyawans = M_DataKaryawan::where('entitas', $entitasUser)
-                ->whereNotIn('id', $jadwalId)
-                ->where('status_karyawan', '!=', 'NONAKTIF')
-                ->orderBy('nama_karyawan')
-                ->get();
-        }
-        $this->holidays = $holidayService->getHolidaysByMonth($this->bulan_tahun);
-        $this->selectedKaryawan = null;
+        $this->karyawans = M_DataKaryawan::query()
+            ->where('status_karyawan', '!=', 'NONAKTIF')
+            ->when(! empty($jadwalId), function ($q) use ($jadwalId) {
+                $q->whereNotIn('id', $jadwalId);
+            })
+            ->when($karyawanIds !== null, function ($q) use ($karyawanIds) {
+                $q->whereIn('id', $karyawanIds);
+            })
+            ->orderBy('nama_karyawan')
+            ->get();
     }
 
 
@@ -480,84 +486,7 @@ class ModalJadwalShift extends Component
             }
         }
         $this->bulan_tahun = sprintf('%04d-%02d', $year, $month);
-        // $this->filterBulan = sprintf('%04d-%02d', $year, $month);
-        $user = Auth::user();
-        $karyawan = M_DataKaryawan::where('user_id', $user->id)->first();
-        $jadwalId = M_Jadwal::where('bulan_tahun', $this->bulan_tahun)
-            ->pluck('karyawan_id')
-            ->toArray();
-        if ($user->hasAnyRole('spv-teknisi')) {
-            $divisi = $karyawan->divisi;
-            $entitas = $karyawan->entitas;
-
-            $query = M_DataKaryawan::where('divisi', $divisi)
-                ->where('status_karyawan', '!=', 'NONAKTIF')
-                ->whereNotIn('id', $jadwalId)
-                ->where('entitas', $entitas);
-
-            $this->karyawans = $query
-                ->where('status_karyawan', '!=', 'NONAKTIF')
-                ->orderBy('nama_karyawan')
-                ->get();
-        } elseif ($user->hasRole('spv-helpdesk')) {
-            $divisi = $karyawan->divisi;
-            $entitas = $karyawan->entitas;
-
-            $query = M_DataKaryawan::whereIn('divisi', ['Helpdesk', 'Teknisi'])
-                ->where('status_karyawan', '!=', 'NONAKTIF')
-                ->whereNotIn('id', $jadwalId)
-                ->where('entitas', $entitas);
-
-            $this->karyawans = $query
-                ->where('status_karyawan', '!=', 'NONAKTIF')
-                ->orderBy('nama_karyawan')
-                ->get();
-        } elseif ($user->hasRole('spv-sales')) {
-            $karyawan = M_DataKaryawan::where('user_id', $user->id)->first();
-
-            $divisi  = $karyawan->divisi;
-            $entitas = $karyawan->entitas;
-            $jabatan = $karyawan->jabatan;
-
-            $query = M_DataKaryawan::whereIn('divisi', [$divisi, 'General Operation'])
-                ->whereIn('jabatan', [$jabatan, 'GO'])
-                ->where('status_karyawan', '!=', 'NONAKTIF')
-                ->whereNotIn('id', $jadwalId);
-
-            if ($entitas === 'UNB') {
-                $query->whereIn('entitas', ['UNB', 'UHO']);
-            } else {
-                $query->where('entitas', $entitas);
-            }
-
-            $this->karyawans = $query
-                ->where('status_karyawan', '!=', 'NONAKTIF')
-                ->orderBy('nama_karyawan')
-                ->get();
-
-            // dd($this->karyawans);
-        } elseif ($user->hasRole('branch-manager')) {
-            $karyawan = M_DataKaryawan::where('user_id', $user->id)->first();
-            $entitasUser = M_DataKaryawan::where('user_id', $user->id)->first()->entitas;
-            $this->karyawans = M_DataKaryawan::where('entitas', $entitasUser)
-                ->whereNotIn('id', $jadwalId)
-                ->where('status_karyawan', '!=', 'NONAKTIF')
-                ->orderBy('nama_karyawan')
-                ->get();
-        } elseif ($user->hasAnyRole('admin|hr')) {
-            $entitas = session('selected_entitas', 'UHO');
-
-            $this->karyawans = M_DataKaryawan::where('entitas', $entitas)
-                ->whereNotIn('id', $jadwalId)
-                ->where('status_karyawan', '!=', 'NONAKTIF')
-                ->orderBy('nama_karyawan')
-                ->get();
-        } elseif ($user->hasRole('user')) {
-            $entitas = $karyawan->entitas;
-            $this->karyawans = M_DataKaryawan::where('entitas', $entitas)
-                ->orderBy('nama_karyawan')
-                ->get();
-        }
+        $this->loadAvailableKaryawans();
 
         $this->holidays = $holidayService->getHolidaysByMonth($this->bulan_tahun);
 

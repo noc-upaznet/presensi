@@ -19,8 +19,6 @@ class Navbar extends Component
 
     public function mount()
     {
-        $this->selectedEntitas = session('selected_entitas', 'UHO');
-
         $user = Auth::user();
 
         if ($user) {
@@ -31,15 +29,25 @@ class Navbar extends Component
                 ->pluck('nama', 'id')
                 ->toArray();
 
-            // Tambahkan opsi ALL di paling atas
-            $this->entitasList = ['ALL' => 'All Branch'] + $branches;
+            $this->entitasList = $branches;
+
+            // Tentukan default entitas jika session belum diset
+            if (session()->has('selected_entitas')) {
+                $this->selectedEntitas = session('selected_entitas');
+            } elseif ($user->branch_id == 0) {
+                $this->selectedEntitas = 'All Branch';
+            } else {
+                $this->selectedEntitas = $user->branch?->nama ?? '';
+                session(['selected_entitas' => $this->selectedEntitas]);
+            }
         }
     }
     public function switchRole($role)
     {
         $user = User::find(Auth::id());
 
-        if (!$user || !$user->roles->pluck('role')->contains($role)) {
+        // Gunakan hasRole() agar sesuai dengan kolom 'name' bawaan Spatie
+        if (! $user || ! $user->hasRole($role)) {
             session()->flash('error', 'Kamu tidak memiliki role tersebut.');
             return;
         }
@@ -49,18 +57,22 @@ class Navbar extends Component
 
         $this->currentRole = $user->current_role;
 
-        // Redirect full-page via Livewire (bukan SPA refresh)
         return redirect(request()->header('Referer') ?? '/');
     }
 
-
-
     public function selectEntitas($entitas)
     {
+        $user = Auth::user();
+
+        // Validasi akses: jika bukan All Branch (branch_id != 0), pastikan entitas ada di daftar akses user
+        if ($user->branch_id != 0 && ! in_array($entitas, $this->entitasList)) {
+            session()->flash('error', 'Anda tidak memiliki akses ke entitas tersebut.');
+            return;
+        }
+
         $this->selectedEntitas = $entitas;
         Session::put('selected_entitas', $entitas);
 
-        // Redirect ke halaman sebelumnya atau home
         return redirect(request()->header('Referer') ?? '/');
     }
 

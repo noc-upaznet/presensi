@@ -31,7 +31,7 @@
                         </a>
                     </li>
                 @endrole
-                @role('hr')
+                @role('manager-hc')
                     <li class="nav-item menu-open">
                         <a href="#" class="nav-link active">
                             <i class="bi bi-speedometer"></i>
@@ -67,6 +67,15 @@
                 @endcan
 
                 @hasanyrole('user|spv|branch-manager|manager')
+                    {{-- <li class="nav-item">
+                        <a href="{{ route('clock-in') }}"
+                            class="nav-link {{ request()->routeIs('clock-in') ? 'active' : '' }}">
+                            <i class="bi bi-speedometer"></i>
+                            <p>Dashboard</p>
+                        </a>
+                    </li> --}}
+                @endhasanyrole
+                @can('dashboard-clock-in')
                     <li class="nav-item">
                         <a href="{{ route('clock-in') }}"
                             class="nav-link {{ request()->routeIs('clock-in') ? 'active' : '' }}">
@@ -74,7 +83,7 @@
                             <p>Dashboard</p>
                         </a>
                     </li>
-                @endhasanyrole
+                @endcan
 
                 {{-- Data Master khusus Admin --}}
                 @can('karyawan-view')
@@ -163,7 +172,7 @@
                         </a>
                     </li>
                 @endcan
-                @hasanyrole('spv|hr|manager')
+                @can('presensi-staff-view')
                     <li class="nav-item">
                         <a href="{{ route('riwayat-presensi-staff') }}"
                             class="nav-link {{ request()->routeIs('riwayat-presensi-staff') ? 'active' : '' }}">
@@ -174,7 +183,7 @@
                             @endif
                         </a>
                     </li>
-                @endhasanyrole
+                @endcan
                 @can('manage-lokasi')
                     <li class="nav-item menu-open">
                         <a href="#" class="nav-link active">
@@ -199,7 +208,8 @@
                         </ul>
                     </li>
                 @endcan
-                @hasanyrole('admin|hr')
+                {{-- @hasanyrole('admin|manager-hc') --}}
+                @can('manage-payroll')
                     <li class="nav-item menu-open">
                         <a href="#" class="nav-link active">
                             <i class="bi bi-clipboard-plus"></i>
@@ -236,47 +246,9 @@
                             </li>
                         </ul>
                     </li>
+                @endcan
 
-                    <li class="nav-item menu-open">
-                        <a href="#" class="nav-link active">
-                            <i class="bi bi-calendar-range"></i>
-                            <p>Manage Jadwal<i class="nav-arrow bi bi-chevron-right"></i></p>
-                        </a>
-                        <ul class="nav nav-treeview" style="margin-left: 20px;">
-                            <li class="nav-item">
-                                <a href="{{ route('template-mingguan') }}"
-                                    class="nav-link {{ request()->routeIs('template-mingguan') ? 'active' : '' }}">
-                                    <i class="bi bi-calendar2-plus"></i>
-                                    <p>Template Mingguan</p>
-                                </a>
-                            </li>
-
-                            <li class="nav-item">
-                                <a href="{{ route('pembagian-shift') }}"
-                                    class="nav-link {{ request()->routeIs('pembagian-shift') ? 'active' : '' }}">
-                                    <i class="bi bi-calendar2-plus"></i>
-                                    <p>Pembagian Shift</p>
-                                </a>
-                            </li>
-
-                            <li class="nav-item">
-                                <a href="{{ route('jadwal-shift') }}"
-                                    class="nav-link {{ request()->routeIs('jadwal-shift') ? 'active' : '' }}">
-                                    <i class="bi bi-calendar-range"></i>
-                                    <p>Jadwal Shift</p>
-                                </a>
-                            </li>
-
-                            <li class="nav-item">
-                                <a href="{{ route('planner-jadwal') }}"
-                                    class="nav-link {{ request()->routeIs('planner-jadwal') ? 'active' : '' }}">
-                                    <i class="bi bi-calendar-range"></i>
-                                    <p>Planner Jadwal</p>
-                                </a>
-                            </li>
-                        </ul>
-                    </li>
-
+                @can('manage-data-master')
                     <li class="nav-item">
                         <a href="{{ route('data-masters') }}"
                             class="nav-link {{ request()->routeIs('data-masters') ? 'active' : '' }}">
@@ -284,7 +256,8 @@
                             <p>Data Master</p>
                         </a>
                     </li>
-                @endhasanyrole
+                @endcan
+                {{-- @endhasanyrole --}}
 
                 @can('payroll-finance-view')
                     <li class="nav-item">
@@ -296,44 +269,8 @@
                     </li>
                 @endcan
 
-                @can('data-master-create')
-                    <li class="nav-item">
-                        <a href="{{ route('data-masters') }}"
-                            class="nav-link {{ request()->routeIs('data-masters') ? 'active' : '' }}">
-                            <i class="bi bi-person-fill-gear"></i>
-                            <p>Data Master</p>
-                        </a>
-                    </li>
-                @endcan
-
-                {{-- @hasanyrole('spv-teknisi|spv-helpdesk|spv-sales')
-                    <li class="nav-item">
-                        <a href="{{ route('template-mingguan') }}"
-                            class="nav-link {{ request()->routeIs('template-mingguan') ? 'active' : '' }}">
-                            <i class="bi bi-calendar2-plus"></i>
-                            <p>Template Mingguan</p>
-                        </a>
-                    </li>
-
-                    <li class="nav-item">
-                        <a href="{{ route('pembagian-shift') }}"
-                            class="nav-link {{ request()->routeIs('pembagian-shift') ? 'active' : '' }}">
-                            <i class="bi bi-calendar2-plus"></i>
-                            <p>Pembagian Shift</p>
-                        </a>
-                    </li>
-
-                    <li class="nav-item">
-                        <a href="{{ route('jadwal-shift') }}"
-                            class="nav-link {{ request()->routeIs('jadwal-shift') ? 'active' : '' }}">
-                            <i class="bi bi-calendar-range"></i>
-                            <p>Jadwal Shift</p>
-                        </a>
-                    </li>
-                @endhasanyrole --}}
-
                 {{-- Manage Jadwal untuk selain admin/hr --}}
-                @can('jadwal-shift-create')
+                @can('manage-jadwal')
                     <li class="nav-item menu-open">
                         <a href="#" class="nav-link active">
                             <i class="bi bi-calendar-range"></i>
@@ -375,35 +312,10 @@
                         </ul>
                     </li>
                 @endcan
-                {{-- @hasanyrole('spv|hr')
-                    <li class="nav-item">
-                        <a href="{{ route('slip-gaji') }}"
-                            class="nav-link {{ request()->routeIs('slip-gaji') ? 'active' : '' }}">
-                            <i class="bi bi-box-arrow-left"></i>
-                            <p>Slip Gaji</p>
-                        </a>
-                    </li>
-                @endhasanyrole --}}
-
-                {{-- Approval untuk hr, spv, admin --}}
-                {{-- @hasanyrole('spv|admin|hr') --}}
-                {{-- @endhasanyrole --}}
 
                 {{-- Extra untuk SPV --}}
 
                 {{-- Pengajuan khusus user --}}
-                @can('presensi-staff-view')
-                    <li class="nav-item">
-                        <a href="{{ route('riwayat-presensi-staff') }}"
-                            class="nav-link {{ request()->routeIs('riwayat-presensi-staff') ? 'active' : '' }}">
-                            <i class="bi bi-list-task"></i>
-                            <p>Riwayat Presensi Staff</p>
-                            @if ($PresensiMenungguCount > 0)
-                                <span class="badge bg-danger ms-2">{{ $PresensiMenungguCount }}</span>
-                            @endif
-                        </a>
-                    </li>
-                @endcan
                 @hasanyrole('user')
                     <li class="nav-item menu-open">
                         <a href="#" class="nav-link active">
@@ -457,17 +369,17 @@
                         </a>
                     </li>
                 @endcan
-                @role('admin|hr')
-                    @can('manage-user')
-                        <li class="nav-item">
-                            <a href="{{ route('manage-user') }}"
-                                class="nav-link {{ request()->routeIs('manage-user') ? 'active' : '' }}">
-                                <i class="bi bi-person-fill-gear"></i>
-                                <p>Manage User</p>
-                            </a>
-                        </li>
-                    @endcan
-                @endrole
+                {{-- @role('admin|manager-hc') --}}
+                @can('manage-user')
+                    <li class="nav-item">
+                        <a href="{{ route('manage-user') }}"
+                            class="nav-link {{ request()->routeIs('manage-user') ? 'active' : '' }}">
+                            <i class="bi bi-person-fill-gear"></i>
+                            <p>Manage User</p>
+                        </a>
+                    </li>
+                @endcan
+                {{-- @endrole --}}
 
                 {{-- Ganti Password --}}
                 <li class="nav-item">

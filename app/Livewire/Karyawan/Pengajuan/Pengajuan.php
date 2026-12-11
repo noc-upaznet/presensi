@@ -59,10 +59,157 @@ class Pengajuan extends Component
 
         $this->filterBulan = sprintf('%04d-%02d', $year, $month);
 
-        $entitas = session('selected_entitas', 'UHO');
-        $this->karyawanList = M_DataKaryawan::where('entitas', $entitas)
+        $user         = Auth::user();
+        $dataKaryawan = M_DataKaryawan::where('user_id', $user->id)->first();
+        $karyawanIds  = $this->getAccessibleKaryawanIds($user, $dataKaryawan);
+
+        $this->karyawanList = M_DataKaryawan::query()
+            ->when($karyawanIds !== null, function ($q) use ($karyawanIds) {
+                $q->whereIn('id', $karyawanIds);
+            })
             ->orderBy('nama_karyawan')
             ->get();
+    }
+
+    private function resolveEntitasFilter($user): ?array
+    {
+        // 1. Tentukan daftar entitas yang boleh diakses user
+        $selectedEntitas = session('selected_entitas');
+        $allowedBranches = $user->branches()->pluck('nama')->toArray();
+
+        // Fallback jika relasi branches() kosong tapi user punya branch_id
+        if (empty($allowedBranches) && $user->branch_id != 0 && $user->branch) {
+            $allowedBranches = [$user->branch->nama];
+        }
+
+        // Tentukan array $entitasFilter (null = semua entitas tanpa filter)
+        if ($user->branch_id == 0) {
+            return (! empty($selectedEntitas) && $selectedEntitas !== 'All Branch')
+                ? [$selectedEntitas]
+                : null;
+        }
+
+        return (! empty($selectedEntitas) && in_array($selectedEntitas, $allowedBranches))
+            ? [$selectedEntitas]
+            : $allowedBranches;
+    }
+
+    private function getAccessibleKaryawanIds($user, $dataKaryawan)
+    {
+        $entitasFilter = $this->resolveEntitasFilter($user);
+
+        // 2. Ambil daftar divisi yang dipegang user dari tabel user_divisi
+        $assignedDivisi = DB::table('user_divisi')
+            ->where('user_id', $user->id)
+            ->pluck('divisi')
+            ->toArray();
+
+        // 3. PRIORITAS UTAMA: Jika user punya pengaturan multi-divisi
+        if (! empty($assignedDivisi)) {
+            return M_DataKaryawan::query()
+                ->where(function ($q) use ($assignedDivisi, $entitasFilter) {
+                    $q->whereIn('divisi', $assignedDivisi);
+
+                    if (! empty($entitasFilter)) {
+                        $q->whereIn('entitas', $entitasFilter);
+                    }
+                })
+                // Tetap tampilkan pengajuan milik user itu sendiri
+                ->when($dataKaryawan, function ($q) use ($dataKaryawan) {
+                    $q->orWhere('id', $dataKaryawan->id);
+                })
+                ->pluck('id');
+        }
+
+        // 4. FALLBACK: Aturan role lama jika belum diatur di user_divisi
+        if ($user->hasRole('user')) {
+            return $dataKaryawan ? collect([$dataKaryawan->id]) : collect();
+        }
+
+        if ($user->hasRole(['admin', 'hr'])) {
+            return M_DataKaryawan::when(! empty($entitasFilter), function ($q) use ($entitasFilter) {
+                $q->whereIn('entitas', $entitasFilter);
+            })->pluck('id');
+        }
+
+        if ($user->hasRole('branch-manager')) {
+            if (! empty($entitasFilter)) {
+                return M_DataKaryawan::whereIn('entitas', $entitasFilter)->pluck('id');
+            }
+
+            if ($dataKaryawan) {
+                return M_DataKaryawan::where('entitas', $dataKaryawan->entitas)->pluck('id');
+            }
+
+            return null;
+        }
+
+        if ($user->hasRole(['spv', 'manager'])) {
+            if (! $dataKaryawan) {
+                return null;
+            }
+
+            $divisi      = strtolower($dataKaryawan->divisi);
+            $entitasUser = strtoupper($dataKaryawan->entitas);
+
+            if ($divisi === 'noc') {
+                return M_DataKaryawan::where('divisi', $dataKaryawan->divisi)->pluck('id');
+            }
+
+            if ($divisi === 'finance' && $entitasUser === 'UNR') {
+                return M_DataKaryawan::where(function ($q) use ($dataKaryawan) {
+                    $q->whereRaw('UPPER(entitas) = ?', ['MC'])
+                        ->orWhere(function ($sub) use ($dataKaryawan) {
+                            $sub->where('divisi', $dataKaryawan->divisi)
+                                ->where('entitas', $dataKaryawan->entitas);
+                        });
+                })->pluck('id');
+            }
+
+            if ($divisi === 'teknisi' && $entitasUser === 'UNR') {
+                return M_DataKaryawan::where(function ($q) use ($dataKaryawan) {
+                    $q->whereRaw('UPPER(entitas) = ?', ['UNR'])
+                        ->whereIn(DB::raw('UPPER(jabatan)'), ['TEKNISI'])
+                        ->orWhere(function ($sub) use ($dataKaryawan) {
+                            $sub->where('divisi', $dataKaryawan->divisi)
+                                ->where('entitas', $dataKaryawan->entitas);
+                        });
+                })->pluck('id');
+            }
+
+            if ($divisi === 'sales marketing' && $entitasUser === 'UNB') {
+                return M_DataKaryawan::where(function ($q) use ($dataKaryawan) {
+                    $q->whereRaw('UPPER(entitas) = ?', ['UHO'])
+                        ->whereIn(DB::raw('UPPER(jabatan)'), ['SALES MARKETING'])
+                        ->orWhere(function ($sub) use ($dataKaryawan) {
+                            $sub->where('divisi', $dataKaryawan->divisi)
+                                ->where('entitas', $dataKaryawan->entitas);
+                        });
+                })->pluck('id');
+            }
+
+            if ($divisi === 'sales marketing') {
+                return M_DataKaryawan::whereRaw('UPPER(entitas) = ?', [$entitasUser])
+                    ->whereIn(DB::raw('UPPER(jabatan)'), ['SALES MARKETING', 'GO'])
+                    ->pluck('id');
+            }
+
+            if ($divisi === 'helpdesk') {
+                return M_DataKaryawan::whereRaw('UPPER(entitas) = ?', [$entitasUser])
+                    ->whereIn(DB::raw('UPPER(jabatan)'), ['HELPDESK', 'TEKNISI'])
+                    ->pluck('id');
+            }
+
+            return M_DataKaryawan::where('divisi', $dataKaryawan->divisi)
+                ->where('entitas', $dataKaryawan->entitas)
+                ->pluck('id');
+        }
+
+        if (! empty($entitasFilter)) {
+            return M_DataKaryawan::whereIn('entitas', $entitasFilter)->pluck('id');
+        }
+
+        return null;
     }
 
     public function showAdd()
@@ -88,209 +235,139 @@ class Pengajuan extends Component
 
     public function updateStatus($id, $status = null)
     {
-        $pengajuan = M_Pengajuan::find($id);
+        $pengajuan = M_Pengajuan::with('getKaryawan.user')->find($id);
 
-        if (!$pengajuan) {
+        if (! $pengajuan) {
             return;
         }
 
         $user = Auth::user();
-        $userRoles = $user->getRoleNames()->toArray();
         $pengajuRoles = optional(optional($pengajuan->getKaryawan)->user)
             ?->getRoleNames()
             ->toArray() ?? [];
+
         $entitasUser = optional($pengajuan->getKaryawan)->entitas;
-        $divisi = optional($pengajuan->getKaryawan)->divisi;
-        // data karyawan dari user yang lagi login (approver)
-        $karyawanUser   = M_DataKaryawan::where('user_id', $user->id)->first();
+        $divisi      = optional($pengajuan->getKaryawan)->divisi;
+
+        $karyawanUser    = M_DataKaryawan::where('user_id', $user->id)->first();
         $entitasApprover = $karyawanUser->entitas ?? null;
         $divisiApprover  = $karyawanUser->divisi ?? null;
 
-        // === SPV approval ===
-        if (in_array('spv', $userRoles)) {
-
-            // kalau pengaju entitas MC
-
-            if ($entitasUser === 'MC') {
-                if (!($entitasApprover === 'UNR' && $divisiApprover === 'Finance')) {
-                    $this->dispatch('swal', params: [
-                        'title' => 'Tidak Diizinkan',
-                        'icon'  => 'error',
-                        'text'  => 'Harus Mbak Pitra.'
-                    ]);
-                    return;
-                }
-            }
-
-            if ($status == 1) {
-                $pengajuan->approve_spv = 1;
-            } elseif ($status == 2) {
-                $pengajuan->approve_spv = 2;
-                $pengajuan->status      = 2;
-            }
-            $this->dispatch('swal', params: [
-                'title' => 'Status Diperbarui',
-                'icon'  => 'success',
-                'text'  => 'Status berhasil diperbarui.'
-            ]);
-        }
-
-        if (in_array('branch-manager', $userRoles)) {
-            if ($status == 1) {
-                $pengajuan->approve_spv = 1;
-            } elseif ($status == 2) {
-                $pengajuan->approve_spv = 2;
-                $pengajuan->status = 2;
-            }
-            $this->dispatch('swal', params: [
-                'title' => 'Status Diperbarui',
-                'icon'  => 'success',
-                'text'  => 'Status berhasil diperbarui.'
-            ]);
-        }
-
-        // === HR approval ===
-        if ($user->hasRole('hr')) {
-
-            // Jika pengaju dari divisi HR → langsung approve HR & SPV
-            if ($divisi === 'HR') {
-                if ($status == 1) {
-                    $pengajuan->approve_hr  = 1;
-                    $pengajuan->approve_spv = 1;
-                    $pengajuan->status      = 1;
-                    $this->dispatch('swal', params: [
-                        'title' => 'Status Diperbarui',
-                        'icon'  => 'success',
-                        'text'  => 'Status dan jadwal berhasil diperbarui.'
-                    ]);
-                } elseif ($status == 2) {
-                    $pengajuan->approve_hr  = 2;
-                    $pengajuan->approve_spv = 2;
-                    $pengajuan->status      = 2;
-                    $this->dispatch('swal', params: [
-                        'title' => 'Pengajuan Rejected',
-                        'icon'  => 'error',
-                        'text'  => 'Berhasil menolak pengajuan ini.'
-                    ]);
-                }
-            }
-            // Jika pengaju adalah SPV → HR boleh langsung approve
-            elseif (in_array('spv', $pengajuRoles)) {
-                if ($status == 1) {
-                    $pengajuan->approve_hr = 1;
-                    $pengajuan->status     = 1;
-                    $this->dispatch('swal', params: [
-                        'title' => 'Status Diperbarui',
-                        'icon'  => 'success',
-                        'text'  => 'Status dan jadwal berhasil diperbarui.'
-                    ]);
-                } elseif ($status == 2) {
-                    $pengajuan->approve_hr = 2;
-                    $pengajuan->status     = 2;
-                    $this->dispatch('swal', params: [
-                        'title' => 'Pengajuan Rejected',
-                        'icon'  => 'error',
-                        'text'  => 'Berhasil Menolak Pengajuan ini.'
-                    ]);
-                }
-            } elseif (in_array('branch-manager', $pengajuRoles)) {
-                // hanya HR yang boleh approve
-                if ($status == 1) {
-                    $pengajuan->approve_hr = 1;
-                    $pengajuan->status     = 1;
-                    $this->dispatch('swal', params: [
-                        'title' => 'Status Diperbarui',
-                        'icon'  => 'success',
-                        'text'  => 'Status dan jadwal berhasil diperbarui.'
-                    ]);
-                } elseif ($status == 2) {
-                    $pengajuan->approve_hr = 2;
-                    $pengajuan->status     = 2;
-
-                    $this->dispatch('swal', params: [
-                        'title' => 'Pengajuan Ditolak',
-                        'icon'  => 'error',
-                        'text'  => 'Berhasil menolak pengajuan.'
-                    ]);
-                }
-            } elseif ($entitasUser === 'FIZNA') {
-                if ($status == 1) {
-                    $pengajuan->approve_hr = 1;
-                    $pengajuan->status     = 1;
-                    $this->dispatch('swal', params: [
-                        'title' => 'Status Diperbarui',
-                        'icon'  => 'success',
-                        'text'  => 'Status dan jadwal berhasil diperbarui.'
-                    ]);
-                } elseif ($status == 2) {
-                    $pengajuan->approve_hr = 2;
-                    $pengajuan->status     = 2;
-                    $this->dispatch('swal', params: [
-                        'title' => 'Pengajuan Rejected',
-                        'icon'  => 'error',
-                        'text'  => 'Berhasil Menolak Pengajuan ini.'
-                    ]);
-                }
-            }
-            // Jika bukan kasus di atas → ikuti flow SPV dulu
-            else {
-
-                if ($pengajuan->approve_spv == 1) {
-                    if ($status == 1) {
-                        $pengajuan->approve_hr = 1;
-                        $pengajuan->status     = 1;
-                        $this->dispatch('swal', params: [
-                            'title' => 'Status Diperbarui',
-                            'icon'  => 'success',
-                            'text'  => 'Status dan jadwal berhasil diperbarui.'
-                        ]);
-                    } elseif ($status == 2) {
-                        $pengajuan->approve_hr = 2;
-                        $pengajuan->status     = 2;
-                        $this->dispatch('swal', params: [
-                            'title' => 'Pengajuan Rejected',
-                            'icon'  => 'error',
-                            'text'  => 'Berhasil Menolak Pengajuan ini.'
-                        ]);
-                    }
-                } elseif ($pengajuan->approve_spv == 2) {
-                    $pengajuan->status = 2;
-                    $this->dispatch('swal', params: [
-                        'title' => 'Gagal Menyimpan',
-                        'icon'  => 'error',
-                        'text'  => 'SPV sudah menolak pengajuan ini.'
-                    ]);
-                    return;
-                } else {
-                    $this->dispatch('swal', params: [
-                        'title' => 'Gagal Menyimpan',
-                        'icon'  => 'error',
-                        'text'  => 'Pengajuan belum disetujui oleh SPV.'
-                    ]);
-                    return;
-                }
-            }
-        }
-
-
-        // === Admin approval ===
-        if (in_array('admin', $userRoles)) {
-            if (!array_intersect(['hr', 'admin', 'user'], $pengajuRoles)) {
-                $this->dispatch('swal', params: [
-                    'title' => 'Tidak Diizinkan',
-                    'icon'  => 'error',
-                    'text'  => 'Admin hanya bisa menyetujui pengajuan dari HR.'
-                ]);
+        // 1. APPROVAL ADMIN (Prioritas tertinggi)
+        if ($user->can('approve-admin')) {
+            if (! array_intersect(['manager-hc', 'admin', 'user'], $pengajuRoles)) {
+                $this->notifySwal('Tidak Diizinkan', 'error', 'Admin hanya bisa menyetujui pengajuan dari HC.');
                 return;
             }
 
+            $pengajuan->approve_admin = $status;
+            $pengajuan->status        = $status;
+
+            $this->notifySwal('Status Diperbarui', 'success', 'Status berhasil diperbarui.');
+        }
+
+        // 2. APPROVAL HR (Taruh di atas SPV agar tidak double-execute)
+        elseif ($user->can('approve-hr')) {
+            // Cek apakah pengaju adalah timnya sendiri (satu divisi dengan HR)
+            $isOwnTeam = ($divisi === 'HC' || $divisi === $divisiApprover);
+
+            // Kondisi yang boleh langsung di-approve HR tanpa tunggu SPV
+            $bypassSpv = $isOwnTeam
+                || in_array('spv', $pengajuRoles)
+                || in_array('branch-manager', $pengajuRoles)
+                || ($entitasUser === 'FIZNA')
+                || ($entitasUser === 'UNB');
+
+            if (! $bypassSpv) {
+                if ($pengajuan->approve_spv == 2) {
+                    $pengajuan->status = 2;
+                    $pengajuan->save();
+                    $this->notifySwal('Gagal Menyimpan', 'error', 'SPV sudah menolak pengajuan ini.');
+                    return;
+                }
+
+                if ($pengajuan->approve_spv != 1) {
+                    $this->notifySwal('Gagal Menyimpan', 'error', 'Pengajuan belum disetujui oleh SPV.');
+                    return;
+                }
+            }
+
+            // Jika pengaju memiliki role 'user' atau 'spv' (bukan tim HR sendiri / FIZNA / UNB), wajib sudah di-approve Manager
+            if ((in_array('user', $pengajuRoles) || in_array('spv', $pengajuRoles)) && ! $isOwnTeam && $entitasUser !== 'FIZNA' && $entitasUser !== 'UNB') {
+                if ($pengajuan->approve_manager == 2) {
+                    $pengajuan->status = 2;
+                    $pengajuan->save();
+                    $this->notifySwal('Gagal Menyimpan', 'error', 'Manager sudah menolak pengajuan ini.');
+                    return;
+                }
+
+                // if ($pengajuan->approve_manager != 1) {
+                //     $this->notifySwal('Gagal Menyimpan', 'error', 'Pengajuan belum disetujui oleh Manager.');
+                //     return;
+                // }
+            }
+
+            $pengajuan->approve_hr = $status;
+            $pengajuan->status     = $status;
+
+            // Hanya isi approve_manager sekaligus JIKA pengaju adalah timnya sendiri
+            if ($isOwnTeam) {
+                $pengajuan->approve_manager = $status;
+            }
+
             if ($status == 1) {
-                $pengajuan->approve_admin = 1;
-                $pengajuan->status = 1;
-            } elseif ($status == 2) {
-                $pengajuan->approve_admin = 2;
+                $this->notifySwal('Status Diperbarui', 'success', 'Status dan jadwal berhasil diperbarui.');
+            } else {
+                $this->notifySwal('Pengajuan Rejected', 'error', 'Berhasil menolak pengajuan ini.');
+            }
+        }
+
+        // 3. APPROVAL MANAGER
+        elseif ($user->can('approve-manager')) {
+            // Jika pengaju BUKAN role spv, wajib sudah di-approve SPV (approve_spv == 1)
+            if (! in_array('spv', $pengajuRoles)) {
+                if ($pengajuan->approve_spv == 2) {
+                    $pengajuan->status = 2;
+                    $pengajuan->save();
+                    $this->notifySwal('Gagal Menyimpan', 'error', 'SPV sudah menolak pengajuan ini.');
+                    return;
+                }
+
+                if ($pengajuan->approve_spv != 1) {
+                    $this->notifySwal('Gagal Menyimpan', 'error', 'Pengajuan belum disetujui oleh SPV.');
+                    return;
+                }
+            }
+
+            $pengajuan->approve_manager = $status;
+            if ($status == 2) {
                 $pengajuan->status = 2;
             }
+
+            $this->notifySwal('Status Diperbarui', 'success', 'Status berhasil diperbarui.');
+        }
+
+        // 4. APPROVAL SPV (Hanya jalan untuk user yang TIDAK punya approve-hr / admin / manager)
+        elseif ($user->can('approve-spv')) {
+            if ($entitasUser === 'MC' && ! ($entitasApprover === 'UNR' && $divisiApprover === 'Finance')) {
+                $this->notifySwal('Tidak Diizinkan', 'error', 'Kamu tidak memiliki izin untuk menyetujui pengajuan ini.');
+                return;
+            }
+
+            $pengajuan->approve_spv = $status;
+            if ($status == 2) {
+                $pengajuan->status = 2;
+            }
+            $this->notifySwal('Status Diperbarui', 'success', 'Status berhasil diperbarui.');
+        } elseif ($user->can('approve-bm')) {
+            $pengajuan->approve_bm = $status;
+            if ($status == 2) {
+                $pengajuan->status = 2;
+            }
+            $this->notifySwal('Status Diperbarui', 'success', 'Status berhasil diperbarui.');
+        } else {
+            $this->notifySwal('Tidak Diizinkan', 'error', 'Kamu tidak memiliki izin untuk menyetujui pengajuan ini.');
+            return;
         }
 
         // Final status kalau SPV & HR sudah approve
@@ -300,142 +377,65 @@ class Pengajuan extends Component
 
         $pengajuan->save();
 
-        // === Update jadwal kalau status = 1 ===
+        // Update jadwal jika status final = 1 (Disetujui)
         if ($pengajuan->status == 1) {
-            $tanggal    = Carbon::parse($pengajuan->tanggal);
-            $hari       = 'd' . $tanggal->day;
-            $bulanTahun = $tanggal->format('Y-m');
-
-            $jadwal = M_Jadwal::where('karyawan_id', $pengajuan->karyawan_id)
-                ->where('bulan_tahun', $bulanTahun)
-                ->first();
-
-            if ($jadwal) {
-                $pengajuan->jadwal_sebelumnya = $jadwal->$hari;
-                $pengajuan->save();
-
-                $jadwal->$hari = $pengajuan->shift_id;
-                $jadwal->save();
-            } else {
-                $pengajuan->jadwal_sebelumnya = null;
-                $pengajuan->save();
-
-                $jadwalBaru = new M_Jadwal([
-                    'karyawan_id' => $pengajuan->karyawan_id,
-                    'bulan_tahun' => $bulanTahun,
-                    $hari         => $pengajuan->shift_id,
-                ]);
-                $jadwalBaru->save();
-            }
+            $this->updateJadwalKaryawan($pengajuan);
         }
-
-        // $this->dispatch('swal', params: [
-        //     'title' => 'Status Diperbarui',
-        //     'icon'  => 'success',
-        //     'text'  => 'Status dan jadwal berhasil diperbarui.'
-        // ]);
 
         $this->dispatch('refresh');
     }
 
+    // Helper agar kode dispatch swal tidak berulang
+    private function notifySwal($title, $icon, $text)
+    {
+        $this->dispatch('swal', params: [
+            'title' => $title,
+            'icon'  => $icon,
+            'text'  => $text,
+        ]);
+    }
+
+    // Helper update jadwal
+    private function updateJadwalKaryawan($pengajuan)
+    {
+        $tanggal    = Carbon::parse($pengajuan->tanggal);
+        $hari       = 'd' . $tanggal->day;
+        $bulanTahun = $tanggal->format('Y-m');
+
+        $jadwal = M_Jadwal::where('karyawan_id', $pengajuan->karyawan_id)
+            ->where('bulan_tahun', $bulanTahun)
+            ->first();
+
+        if ($jadwal) {
+            $pengajuan->jadwal_sebelumnya = $jadwal->$hari;
+            $pengajuan->save();
+
+            $jadwal->$hari = $pengajuan->shift_id;
+            $jadwal->save();
+        } else {
+            $pengajuan->jadwal_sebelumnya = null;
+            $pengajuan->save();
+
+            M_Jadwal::create([
+                'karyawan_id' => $pengajuan->karyawan_id,
+                'bulan_tahun' => $bulanTahun,
+                $hari         => $pengajuan->shift_id,
+            ]);
+        }
+    }
+
     public function render()
     {
-        $query = M_Pengajuan::with(['getKaryawan', 'getShift']);
-        $user = Auth::user();
-        $dataKaryawan = M_DataKaryawan::where('user_id', $user->id)->first();
-        $entitas = session('selected_entitas', 'UHO');
+        $query          = M_Pengajuan::with(['getKaryawan', 'getShift']);
+        $user           = Auth::user();
+        $dataKaryawan   = M_DataKaryawan::where('user_id', $user->id)->first();
+        $karyawanIdList = $this->getAccessibleKaryawanIds($user, $dataKaryawan);
 
-        if ($user->hasRole('user')) {
-            $dataKaryawan = M_DataKaryawan::where('user_id', $user->id)->first();
-            if ($dataKaryawan) {
-                $query->where('karyawan_id', $dataKaryawan->id);
-            }
-        } elseif ($user->hasRole('admin')) {
-            $karyawanIdList = M_DataKaryawan::where('entitas', $entitas)->pluck('id');
+        if ($karyawanIdList !== null) {
             $query->whereIn('karyawan_id', $karyawanIdList);
-        } elseif ($user->hasRole(['spv', 'manager'])) {
-            $dataKaryawan = M_DataKaryawan::where('user_id', $user->id)->first();
-            if ($dataKaryawan) {
-
-                $divisi  = strtolower($dataKaryawan->divisi);
-                $entitas = strtoupper($dataKaryawan->entitas);
-                $jabatan = strtoupper($dataKaryawan->jabatan);
-                // dd($divisi, $entitas, $jabatan);
-
-                if ($divisi === 'noc') {
-                    // Divisi NOC → tidak pakai entitas
-                    $karyawanIdList = M_DataKaryawan::where('divisi', $dataKaryawan->divisi)
-                        ->pluck('id');
-                } elseif ($divisi === 'finance' && $entitas === 'UNR') {
-                    $karyawanIdList = M_DataKaryawan::where(function ($q) use ($dataKaryawan) {
-                        // 1. Semua karyawan entitas MC
-                        $q->whereRaw('UPPER(entitas) = ?', ['MC'])
-
-                            // 2. Divisi & entitas sendiri
-                            ->orWhere(function ($sub) use ($dataKaryawan) {
-                                $sub->where('divisi', $dataKaryawan->divisi)
-                                    ->where('entitas', $dataKaryawan->entitas);
-                            });
-                    })->pluck('id');
-                } elseif ($divisi === 'teknisi' && $entitas === 'UNR') {
-                    $karyawanIdList = M_DataKaryawan::where(function ($q) use ($dataKaryawan) {
-                        // 1. Semua karyawan entitas MC
-                        $q->whereRaw('UPPER(entitas) = ?', ['UNR'])
-                            ->whereIn(DB::raw('UPPER(jabatan)'), ['TEKNISI'])
-
-                            // 2. Divisi & entitas sendiri
-                            ->orWhere(function ($sub) use ($dataKaryawan) {
-                                $sub->where('divisi', $dataKaryawan->divisi)
-                                    ->where('entitas', $dataKaryawan->entitas);
-                            });
-                    })->pluck('id');
-                } elseif ($divisi === 'sales marketing' && $entitas === 'UNB') {
-
-                    $karyawanIdList = M_DataKaryawan::where(function ($q) use ($dataKaryawan) {
-                        $q->whereRaw('UPPER(entitas) = ?', ['UHO'])
-                            ->whereIn(DB::raw('UPPER(jabatan)'), ['SALES MARKETING'])
-                            ->orWhere(function ($sub) use ($dataKaryawan) {
-                                $sub->where('divisi', $dataKaryawan->divisi)
-                                    ->where('entitas', $dataKaryawan->entitas);
-                            });
-                    })->pluck('id');
-                } elseif ($divisi === 'sales marketing') {
-
-                    $karyawanIdList = M_DataKaryawan::whereRaw(
-                        'UPPER(entitas) = ?',
-                        [$entitas]
-                    )
-                        ->whereIn(DB::raw('UPPER(jabatan)'), ['SALES MARKETING', 'GO'])
-                        ->pluck('id');
-                } elseif ($divisi === 'helpdesk') {
-
-                    $karyawanIdList = M_DataKaryawan::whereRaw(
-                        'UPPER(entitas) = ?',
-                        [$entitas]
-                    )
-                        ->whereIn(DB::raw('UPPER(jabatan)'), ['Helpdesk', 'Teknisi'])
-                        ->pluck('id');
-                } else {
-                    $karyawanIdList = M_DataKaryawan::where('divisi', $dataKaryawan->divisi)
-                        ->where('entitas', $dataKaryawan->entitas)
-                        ->pluck('id');
-                }
-
-                $query->whereIn('karyawan_id', $karyawanIdList);
-            }
-
-            // HR → semua karyawan semua entitas
-        } elseif ($user->hasRole('hr')) {
-            $karyawanIdList = M_DataKaryawan::where('entitas', $entitas)->pluck('id');
-            $query->whereIn('karyawan_id', $karyawanIdList);
-        } elseif ($user->hasRole('branch-manager')) {
-            $dataKaryawan = M_DataKaryawan::where('user_id', $user->id)->first();
-            $karyawanIdList = M_DataKaryawan::where('entitas', $dataKaryawan->entitas)
-                ->pluck('id');
-            $query->whereIn('karyawan_id', $karyawanIdList);
-            // dd($entitas);
         }
 
+        // Filter Karyawan
         $query->when($this->selectedKaryawan, function ($query) {
             $query->where('karyawan_id', $this->selectedKaryawan);
         });
@@ -445,7 +445,8 @@ class Pengajuan extends Component
             $query->where('status', (int) $this->filterPengajuan);
         }
 
-        if (!empty($this->filterBulan)) {
+        // Filter Bulan (Cutoff 26-25)
+        if (! empty($this->filterBulan)) {
             $year  = Carbon::parse($this->filterBulan)->year;
             $month = Carbon::parse($this->filterBulan)->month;
         } else {
@@ -453,16 +454,11 @@ class Pengajuan extends Component
             $month = now()->month;
         }
 
-        // resolve cutoff 26–25
         $cutoff = $this->resolveCutoff($year, $month, 'cutoff_25');
 
-        $cutoffStart = $cutoff['start'];
-        $cutoffEnd   = $cutoff['end'];
-
-        // Filter Bulan
         $query->whereBetween('tanggal', [
-            $cutoffStart->toDateTimeString(),
-            $cutoffEnd->toDateTimeString(),
+            $cutoff['start']->toDateTimeString(),
+            $cutoff['end']->toDateTimeString(),
         ]);
 
         // Search

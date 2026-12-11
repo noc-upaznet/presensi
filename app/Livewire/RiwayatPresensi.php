@@ -372,12 +372,14 @@ class RiwayatPresensi extends Component
                         });
                 });
             }
-        } elseif ($user->hasAnyRole(['user', 'spv', 'hr', 'branch-manager'])) {
-            $karyawanId = optional(
-                M_DataKaryawan::where('user_id', $user->id)->first()
-            )->id;
+        } else {
+            $karyawanId = M_DataKaryawan::where('user_id', $user->id)->value('id');
 
-            $query->where('user_id', $karyawanId);
+            if ($karyawanId) {
+                $query->where('user_id', $karyawanId);
+            } else {
+                $query->whereRaw('1 = 0');
+            }
         }
 
         return $query;

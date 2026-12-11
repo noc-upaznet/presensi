@@ -20,7 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'session.expired' => \App\Http\Middleware\expiredSession::class,
             'check.payroll' => \App\Http\Middleware\PermissionPage::class,
             'check.data-karyawan' => \App\Http\Middleware\PermissionPage::class,
-            'check.jadwal-shift' => \App\Http\Middleware\PermissionPage::class,
+            'check.manage-jadwal' => \App\Http\Middleware\PermissionPage::class,
             'check.manage-user' => \App\Http\Middleware\PermissionPage::class,
             'check.dashboard-view' => \App\Http\Middleware\PermissionPage::class,
             'check.kasbon-view' => \App\Http\Middleware\PermissionPage::class,

@@ -20,7 +20,7 @@ class PermissionPage
         if (!$user || !$user->hasAnyPermission([
             'payroll-view-admin',
             'karyawan-view',
-            'jadwal-shift-create',
+            'manage-jadwal',
             'manage-user',
             'dashboard-view',
             'kasbon-view'

@@ -74,7 +74,7 @@
     </div>
 
     <div class="container mt-4">
-        @hasanyrole('user|spv|hr|branch-manager|manager')
+        @hasanyrole('user|spv|branch-manager|manager-marketing|manager-teknis|manager-hc')
             <div class="d-flex justify-content-between align-items-center mb-3 pengajuan-table-controls flex-wrap">
                 <button class="btn btn-primary mb-2 me-2" wire:click="showAdd">
                     <i class="bi bi-plus"></i> Tambah
@@ -136,7 +136,7 @@
                         <thead>
                             <tr>
                                 <th>Tanggal</th>
-                                @hasanyrole('admin|hr|spv|branch-manager|manager')
+                                @hasanyrole('admin|spv|branch-manager|manager-marketing|manager-teknis|manager-hc')
                                     <th>Nama</th>
                                 @endhasanyrole
                                 <th>Pengajuan</th>
@@ -160,7 +160,7 @@
                                 @foreach ($pengajuans as $key)
                                     <tr>
                                         <td style="color: var(--bs-body-color);">{{ $key->tanggal }}</td>
-                                        @hasanyrole('admin|hr|spv|branch-manager|manager')
+                                        @hasanyrole('admin|spv|branch-manager|manager-marketing|manager-teknis|manager-hc')
                                             <td style="color: var(--bs-body-color);">{{ $key->getKaryawan->nama_karyawan }}
                                             </td>
                                         @endhasanyrole
@@ -198,6 +198,16 @@
                                                 <span class="badge bg-success">SPV</span>
                                             @elseif ($key->approve_spv == 2)
                                                 <span class="badge bg-danger">SPV</span>
+                                            @endif
+                                            @if ($key->approve_manager == 1)
+                                                <span class="badge bg-success">MANAGER</span>
+                                            @elseif ($key->approve_manager == 2)
+                                                <span class="badge bg-danger">MANAGER</span>
+                                            @endif
+                                            @if ($key->approve_bm == 1)
+                                                <span class="badge bg-success">BRANCH MANAGER</span>
+                                            @elseif ($key->approve_bm == 2)
+                                                <span class="badge bg-danger">BRANCH MANAGER</span>
                                             @endif
                                             @if ($key->approve_hr == 1)
                                                 <span class="badge bg-success">HRD</span>
@@ -240,68 +250,16 @@
                                             @endcan
                                         @endhasanyrole
                                         <td class="text-center" style="color: var(--bs-body-color);">
-                                            {{-- Tombol Approve SPV --}}
-                                            @role('spv|branch-manager')
-                                                @if ($key->canBeApprovedBySpv())
-                                                    <button class="btn btn-sm btn-primary text-white mb-2"
-                                                        wire:click="updateStatus({{ $key->id }}, 1)">
-                                                        <i class="bi bi-check-square"></i>
-                                                    </button>
-                                                    <button class="btn btn-sm btn-danger text-white mb-2"
-                                                        wire:click="updateStatus({{ $key->id }}, 2)">
-                                                        <i class="bi bi-x-square"></i>
-                                                    </button>
-                                                @endif
-                                                @if ($key->approve_hr == 0)
-                                                    <button class="btn btn-sm btn-warning mb-2"
-                                                        wire:click="showEdit('{{ Crypt::encrypt($key->id) }}')"><i
-                                                            class="fa-solid fa-pen-to-square"></i></button>
-                                                @else
-                                                    <button class="btn btn-sm btn-warning mb-2" disabled><i
-                                                            class="fa-solid fa-pen-to-square"></i></button>
-                                                @endif
-                                                <button class="btn btn-sm btn-danger mb-2"
-                                                    wire:click="$dispatch('modal-confirm-delete', { id: '{{ Crypt::encrypt($key->id) }}', action: 'show' })">
-                                                    <i class="bi bi-trash"></i>
+                                            @if ($key->canShowApproveButton())
+                                                <button class="btn btn-sm btn-primary text-white mb-2"
+                                                    wire:click="updateStatus({{ $key->id }}, 1)">
+                                                    <i class="bi bi-check-square"></i>
                                                 </button>
-                                            @endrole
-                                            {{-- Tombol Approve HR --}}
-                                            @role('hr')
-                                                @if ($key->canBeApprovedByHr())
-                                                    <button class="btn btn-sm btn-primary text-white mb-2"
-                                                        wire:click="updateStatus({{ $key->id }}, 1)">
-                                                        <i class="bi bi-check-square"></i>
-                                                    </button>
-                                                    <button class="btn btn-sm btn-danger text-white mb-2"
-                                                        wire:click="updateStatus({{ $key->id }}, 2)">
-                                                        <i class="bi bi-x-square"></i>
-                                                    </button>
-                                                @endif
-                                                <button class="btn btn-sm btn-danger mb-2"
-                                                    wire:click="$dispatch('modal-confirm-delete', { id: '{{ Crypt::encrypt($key->id) }}', action: 'show' })">
-                                                    <i class="bi bi-trash"></i>
+                                                <button class="btn btn-sm btn-danger text-white mb-2"
+                                                    wire:click="updateStatus({{ $key->id }}, 2)">
+                                                    <i class="bi bi-x-square"></i>
                                                 </button>
-                                            @endrole
-
-                                            {{-- Tombol Admin --}}
-                                            @role('admin')
-                                                @if ($key->canBeApprovedByAdmin())
-                                                    <div class="table-action-btns">
-                                                        <button class="btn btn-sm btn-primary text-white mb-2"
-                                                            wire:click="updateStatus({{ $key->id }}, 1)">
-                                                            <i class="bi bi-check-square"></i>
-                                                        </button>
-                                                        <button class="btn btn-sm btn-danger text-white mb-2"
-                                                            wire:click="updateStatus({{ $key->id }}, 2)">
-                                                            <i class="bi bi-x-square"></i>
-                                                        </button>
-                                                    </div>
-                                                @endif
-                                                <button class="btn btn-sm btn-danger mb-2"
-                                                    wire:click="$dispatch('modal-confirm-delete', { id: '{{ Crypt::encrypt($key->id) }}', action: 'show' })">
-                                                    <i class="bi bi-trash"></i>
-                                                </button>
-                                            @endrole
+                                            @endif
                                         </td>
                                     </tr>
                                 @endforeach

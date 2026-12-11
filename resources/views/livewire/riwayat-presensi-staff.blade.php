@@ -68,7 +68,7 @@
                                 <th>Lokasi</th>
                                 <th>Old Status</th>
                                 <th>Foto Clock In</th>
-                                @role('spv-sales')
+                                @role('spv-sales|manager-marketing')
                                     <th>Foto Clock Out</th>
                                 @endrole
                                 <th>Status</th>
@@ -133,7 +133,7 @@
                                             -
                                         @endif
                                     </td>
-                                    @role('spv-sales')
+                                    @role('spv-sales|manager-marketing')
                                         <td style="color: var(--bs-body-color);">
                                             @if ($key->file_clock_out)
                                                 @php
