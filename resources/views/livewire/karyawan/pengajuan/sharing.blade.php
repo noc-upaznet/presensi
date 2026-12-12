@@ -165,18 +165,16 @@
                                             @endif
                                         </td>
                                         <td class="text-center" style="color: var(--bs-body-color);">
-                                            @role('hr')
-                                                @if ($key->canBeApprovedByHr())
-                                                    <button class="btn btn-sm btn-primary text-white mb-2"
-                                                        wire:click="updateStatus({{ $key->id }}, 1)">
-                                                        <i class="bi bi-check-square"></i>
-                                                    </button>
-                                                    <button class="btn btn-sm btn-danger text-white mb-2"
-                                                        wire:click="updateStatus({{ $key->id }}, 2)">
-                                                        <i class="bi bi-x-square"></i>
-                                                    </button>
-                                                @endif
-                                            @endrole
+                                            @if ($key->canShowApproveButton())
+                                                <button class="btn btn-sm btn-primary text-white mb-2"
+                                                    wire:click="updateStatus({{ $key->id }}, 1)">
+                                                    <i class="bi bi-check-square"></i>
+                                                </button>
+                                                <button class="btn btn-sm btn-danger text-white mb-2"
+                                                    wire:click="updateStatus({{ $key->id }}, 2)">
+                                                    <i class="bi bi-x-square"></i>
+                                                </button>
+                                            @endif
                                             @can('pengajuan-edit')
                                                 @if ($key->approve_hr == 0)
                                                     <button class="btn btn-sm btn-warning mb-2"

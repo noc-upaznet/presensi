@@ -190,21 +190,19 @@
                                             @endif
                                         </td>
                                         <td class="text-center" style="color: var(--bs-body-color);">
-                                            @role('hr')
-                                                @if ($key->canBeApprovedByHr())
-                                                    <button class="btn btn-sm btn-primary text-white mb-2"
-                                                        wire:click="updateStatus({{ $key->id }}, 1)">
-                                                        <i class="bi bi-check-square"></i>
-                                                    </button>
-                                                    <button class="btn btn-sm btn-danger text-white mb-2"
-                                                        wire:click="updateStatus({{ $key->id }}, 2)">
-                                                        <i class="bi bi-x-square"></i>
-                                                    </button>
-                                                    {{-- <button class="btn btn-sm btn-danger mb-2" wire:click="$dispatch('modal-confirm-delete', { id: '{{ Crypt::encrypt($key->id) }}', action: 'show' })">
+                                            @if ($key->canShowApproveButton())
+                                                <button class="btn btn-sm btn-primary text-white mb-2"
+                                                    wire:click="updateStatus({{ $key->id }}, 1)">
+                                                    <i class="bi bi-check-square"></i>
+                                                </button>
+                                                <button class="btn btn-sm btn-danger text-white mb-2"
+                                                    wire:click="updateStatus({{ $key->id }}, 2)">
+                                                    <i class="bi bi-x-square"></i>
+                                                </button>
+                                                {{-- <button class="btn btn-sm btn-danger mb-2" wire:click="$dispatch('modal-confirm-delete', { id: '{{ Crypt::encrypt($key->id) }}', action: 'show' })">
                                                         <i class="bi bi-trash"></i>
                                                     </button> --}}
-                                                @endif
-                                            @endrole
+                                            @endif
                                             @can('pengajuan-edit')
                                                 @if ($key->approve_spv == 0 && $key->approve_hr == 0)
                                                     <button class="btn btn-sm btn-warning mb-2"
