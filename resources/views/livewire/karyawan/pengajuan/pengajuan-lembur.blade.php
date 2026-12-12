@@ -252,6 +252,12 @@
                                                     <i class="bi bi-x-square"></i>
                                                 </button>
                                             @endif
+                                            @can('pengajuan-delete')
+                                                <button class="btn btn-sm btn-danger mb-2"
+                                                    wire:click="$dispatch('modal-confirm-delete', { id: '{{ Crypt::encrypt($key->id) }}', action: 'show' })">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            @endcan
                                         </td>
                                     </tr>
                                 @endforeach
@@ -300,8 +306,9 @@
 
         Livewire.on('modal-confirm-delete', (event) => {
             $('#modal-confirm-delete').modal(event.action);
-            $('#btn-confirm-delete').attr('wire:click', 'delete("' + event.id + '")');
-            $('#modal-confirm-delete').modal('hide');
+            if (event.id) {
+                $('#btn-confirm-delete').attr('wire:click', 'delete("' + event.id + '")');
+            }
         });
 
         Livewire.on('refresh', () => {
