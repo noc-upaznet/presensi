@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use App\Models\User;
 use Livewire\Component;
 use App\Models\M_Jadwal;
+use App\Models\M_JadwalLog;
 use App\Models\M_Presensi;
 use App\Models\M_JadwalShift;
 use App\Models\M_DataKaryawan;
@@ -36,6 +37,8 @@ class ModalJadwalShift extends Component
     public $kalenderVersion = 0;
     public $rekap = [];
     public $presensiHadir = [];
+    public $jadwalLogs = [];
+    public $logContextLabel = '';
 
     // public $userId;
 
@@ -194,13 +197,16 @@ class ModalJadwalShift extends Component
         $this->kalenderVersion++;
     }
 
-    public function store()
+    private function normalizeShiftId($value): ?int
     {
-        if (!$this->bulan_tahun || !$this->selectedKaryawan) return;
+        return ($value === '' || $value === null) ? null : (int) $value;
+    }
 
+    private function saveJadwalWithLog(string $action): void
+    {
         $carbon = Carbon::parse($this->bulan_tahun);
-        $year  = $carbon->year;
-        $month = $carbon->month;
+        $year   = $carbon->year;
+        $month  = $carbon->month;
 
         $cutoff = $this->resolveCutoff($year, $month, 'cutoff_25');
 
@@ -210,43 +216,82 @@ class ModalJadwalShift extends Component
         $currentMonth  = $carbon->format('Y-m');
         $previousMonth = $carbon->copy()->subMonth()->format('Y-m');
 
-        $dataCurrent  = [];
-        $dataPrevious = [];
+        $oldCurrent = M_Jadwal::where('bulan_tahun', $currentMonth)
+            ->where('karyawan_id', $this->selectedKaryawan)
+            ->first();
+
+        $oldPrevious = M_Jadwal::where('bulan_tahun', $previousMonth)
+            ->where('karyawan_id', $this->selectedKaryawan)
+            ->first();
+
+        $user     = Auth::user();
+        $userName = $user?->name;
+
+        $dataCurrent  = ['updated_by' => $userName];
+        $dataPrevious = ['updated_by' => $userName];
+        $changes      = [];
 
         $currentDate = $startDate->copy();
 
         while ($currentDate <= $endDate) {
-
-            $tanggal = $currentDate->format('Y-m-d');
-            $day     = $currentDate->day;
-            $shift   = $this->kalender[$tanggal] ?? null;
+            $tanggal  = $currentDate->format('Y-m-d');
+            $day      = $currentDate->day;
+            $newShift = $this->normalizeShiftId($this->kalender[$tanggal] ?? null);
 
             if ($currentDate->format('Y-m') === $currentMonth) {
-                $dataCurrent["d{$day}"] = $shift;
+                $dataCurrent["d{$day}"] = $newShift;
+                $oldShift = $this->normalizeShiftId($oldCurrent?->{"d{$day}"});
             } else {
-                $dataPrevious["d{$day}"] = $shift;
+                $dataPrevious["d{$day}"] = $newShift;
+                $oldShift = $this->normalizeShiftId($oldPrevious?->{"d{$day}"});
+            }
+
+            if ($oldShift !== $newShift) {
+                $changes[] = [
+                    'tanggal'      => $tanggal,
+                    'old_shift_id' => $oldShift,
+                    'new_shift_id' => $newShift,
+                ];
             }
 
             $currentDate->addDay();
         }
 
-        // Simpan / update bulan sekarang
-        M_Jadwal::updateOrCreate(
-            [
-                'bulan_tahun' => $currentMonth,
-                'karyawan_id' => $this->selectedKaryawan,
-            ],
-            $dataCurrent
-        );
+        DB::transaction(function () use ($currentMonth, $previousMonth, $dataCurrent, $dataPrevious, $action, $changes, $user, $userName) {
+            M_Jadwal::updateOrCreate(
+                [
+                    'bulan_tahun' => $currentMonth,
+                    'karyawan_id' => $this->selectedKaryawan,
+                ],
+                $dataCurrent
+            );
 
-        // Simpan / update bulan sebelumnya
-        M_Jadwal::updateOrCreate(
-            [
-                'bulan_tahun' => $previousMonth,
-                'karyawan_id' => $this->selectedKaryawan,
-            ],
-            $dataPrevious
-        );
+            M_Jadwal::updateOrCreate(
+                [
+                    'bulan_tahun' => $previousMonth,
+                    'karyawan_id' => $this->selectedKaryawan,
+                ],
+                $dataPrevious
+            );
+
+            if ($action === 'created' || ! empty($changes)) {
+                M_JadwalLog::create([
+                    'karyawan_id' => $this->selectedKaryawan,
+                    'bulan_tahun' => $currentMonth,
+                    'action'      => $action,
+                    'changes'     => $changes,
+                    'updated_by'  => $userName,
+                    'user_id'     => $user?->id,
+                ]);
+            }
+        });
+    }
+
+    public function store()
+    {
+        if (!$this->bulan_tahun || !$this->selectedKaryawan) return;
+
+        $this->saveJadwalWithLog('created');
 
         // Reset
         $this->reset(['bulan_tahun', 'selectedKaryawan', 'kalender', 'selectedTemplateId']);
@@ -270,6 +315,66 @@ class ModalJadwalShift extends Component
         $this->selectedKaryawan = $data['karyawan_id'] ?? null;
         $this->namaKaryawan     = M_DataKaryawan::find($this->selectedKaryawan)?->nama_karyawan ?? '';
         $this->kalender         = $data['kalender'] ?? [];
+    }
+
+    #[On('loadLogData')]
+    public function loadLogData($data = [])
+    {
+        $karyawanId            = $data['karyawan_id'] ?? null;
+        $bulanTahun            = $data['bulan_tahun'] ?? null;
+        $accessibleKaryawanIds = $data['accessible_karyawan_ids'] ?? null;
+
+        $shiftMap = collect($this->jadwalShifts)->pluck('nama_shift', 'id');
+
+        $logs = M_JadwalLog::with('getKaryawan')
+            ->when($karyawanId, fn ($q) => $q->where('karyawan_id', $karyawanId))
+            ->when(! $karyawanId && is_array($accessibleKaryawanIds), fn ($q) => $q->whereIn('karyawan_id', $accessibleKaryawanIds))
+            ->when($bulanTahun, fn ($q) => $q->where('bulan_tahun', $bulanTahun))
+            ->latest('id')
+            ->limit(100)
+            ->get();
+
+        $formatShift = function ($shiftId) use ($shiftMap): string {
+            if ($shiftId === null || $shiftId === '') {
+                return 'Kosong';
+            }
+
+            return $shiftMap[$shiftId] ?? ('Shift #' . $shiftId);
+        };
+
+        $this->jadwalLogs = $logs->map(function ($log) use ($formatShift) {
+            $changes = collect($log->changes ?? [])->map(function ($item) use ($formatShift) {
+                return [
+                    'tanggal'        => $item['tanggal'] ?? '-',
+                    'old_shift_name' => $formatShift($item['old_shift_id'] ?? null),
+                    'new_shift_name' => $formatShift($item['new_shift_id'] ?? null),
+                ];
+            })->values()->toArray();
+
+            return [
+                'id'            => $log->id,
+                'karyawan_nama' => $log->getKaryawan?->nama_karyawan ?? '-',
+                'bulan_tahun'   => $log->bulan_tahun,
+                'action'        => $log->action,
+                'updated_by'    => $log->updated_by ?? '-',
+                'created_at'    => $log->created_at?->format('d/m/Y H:i') ?? '-',
+                'changes'       => $changes,
+            ];
+        })->toArray();
+
+        $namaKaryawan = $karyawanId
+            ? (M_DataKaryawan::find($karyawanId)?->nama_karyawan ?? 'Karyawan')
+            : null;
+
+        if ($namaKaryawan && $bulanTahun) {
+            $this->logContextLabel = "{$namaKaryawan} ({$bulanTahun})";
+        } elseif ($namaKaryawan) {
+            $this->logContextLabel = $namaKaryawan;
+        } elseif ($bulanTahun) {
+            $this->logContextLabel = "Periode {$bulanTahun}";
+        } else {
+            $this->logContextLabel = 'Semua Jadwal';
+        }
     }
 
     #[On('detail-data')]
@@ -396,55 +501,7 @@ class ModalJadwalShift extends Component
     {
         if (!$this->bulan_tahun || !$this->selectedKaryawan) return;
 
-        $carbon = Carbon::parse($this->bulan_tahun);
-        $year  = $carbon->year;
-        $month = $carbon->month;
-
-        $cutoff = $this->resolveCutoff($year, $month, 'cutoff_25');
-
-        $startDate = $cutoff['start']->copy()->startOfDay();
-        $endDate   = $cutoff['end']->copy()->startOfDay();
-
-        $currentMonth  = $carbon->format('Y-m');
-        $previousMonth = $carbon->copy()->subMonth()->format('Y-m');
-
-        $dataCurrent  = [];
-        $dataPrevious = [];
-
-        $currentDate = $startDate->copy();
-
-        while ($currentDate <= $endDate) {
-
-            $tanggal = $currentDate->format('Y-m-d');
-            $day     = $currentDate->day;
-            $shift   = $this->kalender[$tanggal] ?? null;
-
-            if ($currentDate->format('Y-m') === $currentMonth) {
-                $dataCurrent["d{$day}"] = $shift;
-            } else {
-                $dataPrevious["d{$day}"] = $shift;
-            }
-
-            $currentDate->addDay();
-        }
-
-        // Update bulan sekarang
-        M_Jadwal::updateOrCreate(
-            [
-                'bulan_tahun' => $currentMonth,
-                'karyawan_id' => $this->selectedKaryawan,
-            ],
-            $dataCurrent
-        );
-
-        // Update bulan sebelumnya
-        M_Jadwal::updateOrCreate(
-            [
-                'bulan_tahun' => $previousMonth,
-                'karyawan_id' => $this->selectedKaryawan,
-            ],
-            $dataPrevious
-        );
+        $this->saveJadwalWithLog('updated');
 
         $this->dispatch('swal', params: [
             'title' => 'Data Updated',
@@ -459,8 +516,44 @@ class ModalJadwalShift extends Component
 
     public function delete($id)
     {
-        // dd($id);
-        M_Jadwal::find(Crypt::decrypt($id))->delete();
+        $jadwal = M_Jadwal::find(Crypt::decrypt($id));
+        if (! $jadwal) {
+            return;
+        }
+
+        $user     = Auth::user();
+        $userName = $user?->name;
+
+        $monthStart  = Carbon::createFromFormat('Y-m', $jadwal->bulan_tahun)->startOfMonth();
+        $daysInMonth = $monthStart->daysInMonth;
+        $changes     = [];
+
+        for ($day = 1; $day <= $daysInMonth; $day++) {
+            $oldShift = $this->normalizeShiftId($jadwal->{"d{$day}"});
+            if ($oldShift !== null) {
+                $changes[] = [
+                    'tanggal'      => $monthStart->copy()->day($day)->format('Y-m-d'),
+                    'old_shift_id' => $oldShift,
+                    'new_shift_id' => null,
+                ];
+            }
+        }
+
+        DB::transaction(function () use ($jadwal, $changes, $user, $userName) {
+            $jadwal->updated_by = $userName;
+            $jadwal->save();
+            $jadwal->delete();
+
+            M_JadwalLog::create([
+                'karyawan_id' => $jadwal->karyawan_id,
+                'bulan_tahun' => $jadwal->bulan_tahun,
+                'action'      => 'deleted',
+                'changes'     => $changes,
+                'updated_by'  => $userName,
+                'user_id'     => $user?->id,
+            ]);
+        });
+
         $this->dispatch('swal', params: [
             'title' => 'Data Deleted',
             'icon' => 'success',

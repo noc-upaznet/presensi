@@ -21,9 +21,14 @@
     <div class="container mt-4">
 
         <div class="d-flex justify-content-between align-items-center mb-3">
-            <button class="btn btn-primary" wire:click="showAdd">
-                <i class="bi bi-plus"></i> Tambah
-            </button>
+            <div class="d-flex gap-2">
+                <button class="btn btn-primary" wire:click="showAdd">
+                    <i class="bi bi-plus"></i> Tambah
+                </button>
+                <button class="btn btn-secondary" wire:click="showLogAll">
+                    <i class="bi bi-clock-history"></i> Log
+                </button>
+            </div>
 
             <div class="d-flex gap-2">
                 <select class="form-select" style="width: 150px;" wire:model="filterKaryawan"
@@ -60,6 +65,9 @@
                                 <button class="btn btn-sm btn-warning"
                                     wire:click="showEdit('{{ Crypt::encrypt($key->id) }}')"><i
                                         class="fa-solid fa-pen-to-square"></i></button>
+                                <button class="btn btn-sm btn-secondary text-white" title="Riwayat Log"
+                                    wire:click="showLog('{{ Crypt::encrypt($key->id) }}')"><i
+                                        class="bi bi-clock-history"></i></button>
                                 <button class="btn btn-sm btn-danger"
                                     wire:click="$dispatch('modal-confirm-delete',{id:'{{ Crypt::encrypt($key->id) }}',action:'show'})"><i
                                         class="fa fa-trash"></i></button>
@@ -99,6 +107,10 @@
 
         Livewire.on('modalDetailJadwal', (event) => {
             $('#modalDetailJadwal').modal(event.action);
+        });
+
+        Livewire.on('modalLogJadwal', (event) => {
+            $('#modalLogJadwal').modal(event.action);
         });
 
         Livewire.on('modal-confirm-delete', (event) => {

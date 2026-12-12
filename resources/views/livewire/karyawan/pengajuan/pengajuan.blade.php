@@ -266,6 +266,12 @@
                                                     <i class="bi bi-trash"></i>
                                                 </button>
                                             @endcan
+                                            @hasanyrole('admin|manager-hc')
+                                                <button class="btn btn-sm btn-secondary text-white mb-2" title="Log Approval"
+                                                    wire:click="showLog('{{ Crypt::encrypt($key->id) }}')">
+                                                    <i class="bi bi-clock-history"></i>
+                                                </button>
+                                            @endhasanyrole
                                         </td>
                                     </tr>
                                 @endforeach
@@ -280,6 +286,77 @@
         </div>
     </div>
     <livewire:karyawan.pengajuan.modal-pengajuan />
+    <div wire:ignore.self class="modal fade" id="modalLogPengajuan" tabindex="-1"
+        aria-labelledby="modalLogPengajuanLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-secondary text-white">
+                    <h5 class="modal-title" id="modalLogPengajuanLabel">
+                        <i class="bi bi-clock-history me-1"></i> Log Approval Pengajuan
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                        aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    @if (!empty($logData))
+                        <div class="mb-3">
+                            <div class="row g-2 small">
+                                <div class="col-md-6"><strong>Karyawan:</strong> {{ $logData['nama_karyawan'] }}</div>
+                                <div class="col-md-6"><strong>Tanggal:</strong> {{ $logData['tanggal'] }}</div>
+                                <div class="col-md-6"><strong>Pengajuan:</strong> {{ $logData['jenis'] }}</div>
+                                <div class="col-md-6"><strong>Keterangan:</strong> {{ $logData['keterangan'] }}</div>
+                                <div class="col-md-6"><strong>Diajukan Pada:</strong> {{ $logData['created_at'] }}</div>
+                                <div class="col-md-6"><strong>Terakhir Diubah:</strong> {{ $logData['updated_at'] }}</div>
+                                <div class="col-md-6">
+                                    <strong>Status:</strong>
+                                    @if ($logData['status'] == 1)
+                                        <span class="badge bg-success">Disetujui</span>
+                                    @elseif ($logData['status'] == 2)
+                                        <span class="badge bg-danger">Ditolak</span>
+                                    @else
+                                        <span class="badge bg-warning text-dark">Menunggu</span>
+                                    @endif
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Level</th>
+                                        <th>Approve</th>
+                                        <th>Oleh</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($logData['approvals'] as $item)
+                                        <tr>
+                                            <td>{{ $item['role'] }}</td>
+                                            <td>
+                                                @if ($item['status'] == 1)
+                                                    <span class="badge bg-success">Disetujui</span>
+                                                @elseif ($item['status'] == 2)
+                                                    <span class="badge bg-danger">Ditolak</span>
+                                                @else
+                                                    <span class="badge bg-warning text-dark">Menunggu</span>
+                                                @endif
+                                            </td>
+                                            <td>{{ $item['by'] }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="modal fade" id="modalGambar" tabindex="-1" aria-labelledby="modalGambarLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-lg">
             <div class="modal-content">
@@ -303,6 +380,10 @@
 
         Livewire.on('modalEditPengajuan', (event) => {
             $('#modalEditPengajuan').modal(event.action);
+        });
+
+        Livewire.on('modalLogPengajuan', (event) => {
+            $('#modalLogPengajuan').modal(event.action);
         });
 
         function setModalImage(src) {

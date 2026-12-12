@@ -283,6 +283,33 @@ class JadwalShift extends Component
         $this->dispatch('modalDetailJadwal', action: 'show');
     }
 
+    public function showLog($id)
+    {
+        $jadwal = M_Jadwal::findOrFail(Crypt::decrypt($id));
+
+        $this->dispatch('loadLogData', [
+            'karyawan_id' => $jadwal->karyawan_id,
+            'bulan_tahun' => $jadwal->bulan_tahun,
+        ])->to(ModalJadwalShift::class);
+
+        $this->dispatch('modalLogJadwal', action: 'show');
+    }
+
+    public function showLogAll()
+    {
+        $user         = Auth::user();
+        $dataKaryawan = M_DataKaryawan::where('user_id', $user->id)->first();
+        $karyawanIds  = $this->getAccessibleKaryawanIds($user, $dataKaryawan);
+
+        $this->dispatch('loadLogData', [
+            'karyawan_id'             => $this->filterKaryawan ?: null,
+            'bulan_tahun'             => $this->filterBulan ?: null,
+            'accessible_karyawan_ids' => $karyawanIds?->values()->toArray(),
+        ])->to(ModalJadwalShift::class);
+
+        $this->dispatch('modalLogJadwal', action: 'show');
+    }
+
     public function delete($id)
     {
         $jadwal = M_Jadwal::findOrFail(Crypt::decrypt($id));

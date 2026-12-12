@@ -43,6 +43,7 @@ class M_Jadwal extends Model
         'd29',
         'd30',
         'd31',
+        'updated_by',
     ];
 
     public function getKaryawan()

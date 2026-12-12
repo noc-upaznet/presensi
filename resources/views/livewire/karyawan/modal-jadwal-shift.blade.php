@@ -471,6 +471,88 @@
         </div>
     </div>
 
+    <div wire:ignore.self class="modal fade" id="modalLogJadwal" tabindex="-1" aria-labelledby="modalLogJadwalLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header bg-secondary text-white">
+                    <div>
+                        <h5 class="modal-title mb-0" id="modalLogJadwalLabel">
+                            <i class="bi bi-clock-history me-1"></i> Riwayat Log Jadwal Shift
+                        </h5>
+                        @if ($logContextLabel)
+                            <small class="opacity-75">{{ $logContextLabel }}</small>
+                        @endif
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                        aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    @if (empty($jadwalLogs))
+                        <div class="text-center text-muted py-4">
+                            Belum ada riwayat perubahan jadwal.
+                        </div>
+                    @else
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width: 140px;">Waktu</th>
+                                        <th>Karyawan</th>
+                                        <th style="width: 90px;">Bulan</th>
+                                        <th style="width: 90px;">Aksi</th>
+                                        <th style="width: 150px;">Diubah Oleh</th>
+                                        <th>Perubahan Shift</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($jadwalLogs as $log)
+                                        <tr>
+                                            <td class="small text-nowrap">{{ $log['created_at'] }}</td>
+                                            <td class="small">{{ $log['karyawan_nama'] }}</td>
+                                            <td class="small text-nowrap">{{ $log['bulan_tahun'] }}</td>
+                                            <td>
+                                                @if ($log['action'] === 'created')
+                                                    <span class="badge bg-success">Created</span>
+                                                @elseif ($log['action'] === 'updated')
+                                                    <span class="badge bg-warning text-dark">Updated</span>
+                                                @elseif ($log['action'] === 'deleted')
+                                                    <span class="badge bg-danger">Deleted</span>
+                                                @else
+                                                    <span class="badge bg-secondary">{{ $log['action'] }}</span>
+                                                @endif
+                                            </td>
+                                            <td class="small">{{ $log['updated_by'] }}</td>
+                                            <td>
+                                                @if (empty($log['changes']))
+                                                    <span class="text-muted small">-</span>
+                                                @else
+                                                    <div class="d-flex flex-wrap gap-1">
+                                                        @foreach ($log['changes'] as $change)
+                                                            <span class="badge bg-light text-dark border fw-normal">
+                                                                <strong>{{ $change['tanggal'] }}</strong>:
+                                                                {{ $change['old_shift_name'] }}
+                                                                &rarr;
+                                                                {{ $change['new_shift_name'] }}
+                                                            </span>
+                                                        @endforeach
+                                                    </div>
+                                                @endif
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="modal fade" id="modal-confirm-delete" tabindex="-1" wire:ignore.self data-bs-backdrop="static"
         data-bs-keyboard="false" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">

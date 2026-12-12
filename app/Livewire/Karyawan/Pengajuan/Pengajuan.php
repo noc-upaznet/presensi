@@ -35,6 +35,7 @@ class Pengajuan extends Component
     public $tanggal;
     public $keterangan;
     public int $perPage = 25;
+    public $logData = [];
 
     public function mount()
     {
@@ -281,6 +282,57 @@ class Pengajuan extends Component
         // Kirim data ke komponen ModalKunjungan
         $this->dispatch('edit-pengajuan', data: $dataPengajuan->toArray());
         $this->dispatch('modalEditPengajuan', action: 'show');
+    }
+
+    public function showLog($id)
+    {
+        if (! Auth::user()->hasAnyRole(['admin', 'manager-hc'])) {
+            return;
+        }
+
+        $pengajuan = M_Pengajuan::with(['getKaryawan', 'getShift'])->find(Crypt::decrypt($id));
+        if (! $pengajuan) {
+            return;
+        }
+
+        $this->logData = [
+            'nama_karyawan' => $pengajuan->getKaryawan?->nama_karyawan ?? '-',
+            'tanggal'       => $pengajuan->tanggal ?? '-',
+            'jenis'         => $pengajuan->getShift?->nama_shift ?? '-',
+            'keterangan'    => $pengajuan->keterangan ?? '-',
+            'status'        => (int) $pengajuan->status,
+            'created_at'    => $pengajuan->created_at?->format('d/m/Y H:i:s') ?? '-',
+            'updated_at'    => $pengajuan->updated_at?->format('d/m/Y H:i:s') ?? '-',
+            'approvals'     => [
+                [
+                    'role'   => 'SPV',
+                    'status' => (int) ($pengajuan->approve_spv ?? 0),
+                    'by'     => $pengajuan->approve_spv_by ?? '-',
+                ],
+                [
+                    'role'   => 'Manager',
+                    'status' => (int) ($pengajuan->approve_manager ?? 0),
+                    'by'     => $pengajuan->approve_manager_by ?? '-',
+                ],
+                [
+                    'role'   => 'Branch Manager',
+                    'status' => (int) ($pengajuan->approve_bm ?? 0),
+                    'by'     => $pengajuan->approve_bm_by ?? '-',
+                ],
+                [
+                    'role'   => 'HRD',
+                    'status' => (int) ($pengajuan->approve_hr ?? 0),
+                    'by'     => $pengajuan->approve_hr_by ?? '-',
+                ],
+                [
+                    'role'   => 'Admin',
+                    'status' => (int) ($pengajuan->approve_admin ?? 0),
+                    'by'     => '-',
+                ],
+            ],
+        ];
+
+        $this->dispatch('modalLogPengajuan', action: 'show');
     }
 
     public function updateStatus($id, $status = null)
