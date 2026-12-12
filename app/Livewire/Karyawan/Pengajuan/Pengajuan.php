@@ -94,9 +94,34 @@ class Pengajuan extends Component
             : $allowedBranches;
     }
 
+    private function resolveVisibleRoles($user): ?array
+    {
+        if (
+            $user->hasAnyRole(['admin', 'manager-hc', 'branch-manager'])
+            || $user->can('approve-admin')
+            || $user->can('approve-hr')
+        ) {
+            return null;
+        }
+
+        if (
+            $user->hasAnyRole(['manager-marketing', 'manager-teknis', 'manager-services', 'manager-finance'])
+            || $user->can('approve-manager')
+        ) {
+            return ['spv', 'user'];
+        }
+
+        if ($user->hasRole('spv') || $user->can('approve-spv')) {
+            return ['user'];
+        }
+
+        return null;
+    }
+
     private function getAccessibleKaryawanIds($user, $dataKaryawan)
     {
         $entitasFilter = $this->resolveEntitasFilter($user);
+        $visibleRoles  = $this->resolveVisibleRoles($user);
 
         // 2. Ambil daftar divisi yang dipegang user dari tabel user_divisi
         $assignedDivisi = DB::table('user_divisi')
@@ -107,16 +132,24 @@ class Pengajuan extends Component
         // 3. PRIORITAS UTAMA: Jika user punya pengaturan multi-divisi
         if (! empty($assignedDivisi)) {
             return M_DataKaryawan::query()
-                ->where(function ($q) use ($assignedDivisi, $entitasFilter) {
-                    $q->whereIn('divisi', $assignedDivisi);
+                ->where(function ($query) use ($assignedDivisi, $entitasFilter, $visibleRoles, $dataKaryawan) {
+                    $query->where(function ($q) use ($assignedDivisi, $entitasFilter, $visibleRoles) {
+                        $q->whereIn('divisi', $assignedDivisi);
 
-                    if (! empty($entitasFilter)) {
-                        $q->whereIn('entitas', $entitasFilter);
-                    }
-                })
-                // Tetap tampilkan pengajuan milik user itu sendiri
-                ->when($dataKaryawan, function ($q) use ($dataKaryawan) {
-                    $q->orWhere('id', $dataKaryawan->id);
+                        if (! empty($entitasFilter)) {
+                            $q->whereIn('entitas', $entitasFilter);
+                        }
+
+                        if ($visibleRoles !== null) {
+                            $q->whereHas('user.roles', function ($roleQuery) use ($visibleRoles) {
+                                $roleQuery->whereIn('name', $visibleRoles);
+                            });
+                        }
+                    })
+                        // Tetap tampilkan pengajuan milik user itu sendiri
+                        ->when($dataKaryawan, function ($q) use ($dataKaryawan) {
+                            $q->orWhere('id', $dataKaryawan->id);
+                        });
                 })
                 ->pluck('id');
         }
@@ -144,7 +177,7 @@ class Pengajuan extends Component
         //     return null;
         // }
 
-        // if ($user->hasRole(['spv', 'manager'])) {
+        // if ($user->hasRole(['spv'])) {
         //     if (! $dataKaryawan) {
         //         return null;
         //     }
@@ -205,8 +238,25 @@ class Pengajuan extends Component
         //         ->pluck('id');
         // }
 
-        if (! empty($entitasFilter)) {
-            return M_DataKaryawan::whereIn('entitas', $entitasFilter)->pluck('id');
+        if (! empty($entitasFilter) || $visibleRoles !== null) {
+            return M_DataKaryawan::query()
+                ->where(function ($query) use ($entitasFilter, $visibleRoles, $dataKaryawan) {
+                    $query->where(function ($q) use ($entitasFilter, $visibleRoles) {
+                        if (! empty($entitasFilter)) {
+                            $q->whereIn('entitas', $entitasFilter);
+                        }
+
+                        if ($visibleRoles !== null) {
+                            $q->whereHas('user.roles', function ($roleQuery) use ($visibleRoles) {
+                                $roleQuery->whereIn('name', $visibleRoles);
+                            });
+                        }
+                    })
+                        ->when($visibleRoles !== null && $dataKaryawan, function ($q) use ($dataKaryawan) {
+                            $q->orWhere('id', $dataKaryawan->id);
+                        });
+                })
+                ->pluck('id');
         }
 
         return null;
