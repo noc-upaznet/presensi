@@ -357,12 +357,14 @@ class Pengajuan extends Component
                 // }
             }
 
-            $pengajuan->approve_hr = $status;
-            $pengajuan->status     = $status;
+            $pengajuan->approve_hr    = $status;
+            $pengajuan->approve_hr_by = $user->name;
+            $pengajuan->status        = $status;
 
             // Hanya isi approve_manager sekaligus JIKA pengaju adalah timnya sendiri
             if ($isOwnTeam) {
-                $pengajuan->approve_manager = $status;
+                $pengajuan->approve_manager    = $status;
+                $pengajuan->approve_manager_by = $user->name;
             }
 
             if ($status == 1) {
@@ -389,7 +391,8 @@ class Pengajuan extends Component
                 }
             }
 
-            $pengajuan->approve_manager = $status;
+            $pengajuan->approve_manager    = $status;
+            $pengajuan->approve_manager_by = $user->name;
             if ($status == 2) {
                 $pengajuan->status = 2;
             }
@@ -404,13 +407,15 @@ class Pengajuan extends Component
                 return;
             }
 
-            $pengajuan->approve_spv = $status;
+            $pengajuan->approve_spv    = $status;
+            $pengajuan->approve_spv_by = $user->name;
             if ($status == 2) {
                 $pengajuan->status = 2;
             }
             $this->notifySwal('Status Diperbarui', 'success', 'Status berhasil diperbarui.');
         } elseif ($user->can('approve-bm')) {
-            $pengajuan->approve_bm = $status;
+            $pengajuan->approve_bm    = $status;
+            $pengajuan->approve_bm_by = $user->name;
             if ($status == 2) {
                 $pengajuan->status = 2;
             }

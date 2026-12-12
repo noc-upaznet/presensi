@@ -272,11 +272,13 @@ class PengajuanLembur extends Component
                 // }
             }
 
-            $pengajuan->approve_hr = $status;
-            $pengajuan->status     = $status;
+            $pengajuan->approve_hr    = $status;
+            $pengajuan->approve_hr_by = $user->name;
+            $pengajuan->status        = $status;
 
             if ($isOwnTeam) {
-                $pengajuan->approve_spv = $status;
+                $pengajuan->approve_spv    = $status;
+                $pengajuan->approve_spv_by = $user->name;
             }
 
             if ($status == 1) {
@@ -302,7 +304,8 @@ class PengajuanLembur extends Component
                 }
             }
 
-            $pengajuan->approve_manager = $status;
+            $pengajuan->approve_manager    = $status;
+            $pengajuan->approve_manager_by = $user->name;
             if ($status == 2) {
                 $pengajuan->status = 2;
             }
@@ -317,14 +320,16 @@ class PengajuanLembur extends Component
                 return;
             }
 
-            $pengajuan->approve_spv = $status;
+            $pengajuan->approve_spv    = $status;
+            $pengajuan->approve_spv_by = $user->name;
             if ($status == 2) {
                 $pengajuan->status = 2;
             }
 
             $this->notifySwal('Status Diperbarui', 'success', 'Status berhasil diperbarui.');
         } elseif ($user->can('approve-bm')) {
-            $pengajuan->approve_bm = $status;
+            $pengajuan->approve_bm    = $status;
+            $pengajuan->approve_bm_by = $user->name;
             if ($status == 2) {
                 $pengajuan->status = 2;
             }
