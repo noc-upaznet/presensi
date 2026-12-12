@@ -33,7 +33,7 @@ class M_Dispensation extends Model
         $auth = auth()->user();
 
         // Hanya untuk HR
-        if (! $auth || ! $auth->hasRole('hr')) {
+        if (! $auth || ! $auth->hasRole('manager-hc')) {
             return false;
         }
 
