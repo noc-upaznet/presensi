@@ -25,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'check.dashboard-view' => \App\Http\Middleware\PermissionPage::class,
             'check.kasbon-view' => \App\Http\Middleware\PermissionPage::class,
             'api.token' => \App\Http\Middleware\ApiTokenAuth::class,
+            'mcp.token' => \App\Http\Middleware\VerifyMcpToken::class,
         ]);
         $middleware->trustProxies(at: '*');
     })
