@@ -10,6 +10,14 @@ use Laravel\Mcp\Server;
 
 class PresensiServer extends Server
 {
+    public array $supportedProtocolVersion = [
+        '2025-11-25',
+        '2025-11-05',
+        '2025-06-18',
+        '2025-03-26',
+        '2024-11-05',
+    ];
+
     public string $serverName = 'Presensi Server';
 
     public string $serverVersion = '1.0.0';

@@ -116,13 +116,12 @@ class PengajuanLembur extends Component
     private function getAssignedDivisiKaryawanIds(array $assignedDivisi, ?array $entitasFilter, ?array $visibleRoles, $dataKaryawan)
     {
         return M_DataKaryawan::query()
-            ->where(function ($query) use ($assignedDivisi, $entitasFilter, $visibleRoles, $dataKaryawan) {
-                $query->where(function ($q) use ($assignedDivisi, $entitasFilter, $visibleRoles) {
+            ->when(! empty($entitasFilter), function ($q) use ($entitasFilter) {
+                $q->whereIn('entitas', $entitasFilter);
+            })
+            ->where(function ($query) use ($assignedDivisi, $visibleRoles, $dataKaryawan) {
+                $query->where(function ($q) use ($assignedDivisi, $visibleRoles) {
                     $q->whereIn('divisi', $assignedDivisi);
-
-                    if (! empty($entitasFilter)) {
-                        $q->whereIn('entitas', $entitasFilter);
-                    }
 
                     if ($visibleRoles !== null) {
                         $q->whereHas('user.roles', function ($roleQuery) use ($visibleRoles) {
@@ -160,20 +159,17 @@ class PengajuanLembur extends Component
 
         if (! empty($entitasFilter) || $visibleRoles !== null) {
             return M_DataKaryawan::query()
-                ->where(function ($query) use ($entitasFilter, $visibleRoles, $dataKaryawan) {
-                    $query->where(function ($q) use ($entitasFilter, $visibleRoles) {
-                        if (! empty($entitasFilter)) {
-                            $q->whereIn('entitas', $entitasFilter);
-                        }
-
-                        if ($visibleRoles !== null) {
-                            $q->whereHas('user.roles', function ($roleQuery) use ($visibleRoles) {
-                                $roleQuery->whereIn('name', $visibleRoles);
-                            });
-                        }
-                    })
-                    ->when($visibleRoles !== null && $dataKaryawan, function ($q) use ($dataKaryawan) {
-                        $q->orWhere('id', $dataKaryawan->id);
+                ->when(! empty($entitasFilter), function ($q) use ($entitasFilter) {
+                    $q->whereIn('entitas', $entitasFilter);
+                })
+                ->when($visibleRoles !== null, function ($query) use ($visibleRoles, $dataKaryawan) {
+                    $query->where(function ($q) use ($visibleRoles, $dataKaryawan) {
+                        $q->whereHas('user.roles', function ($roleQuery) use ($visibleRoles) {
+                            $roleQuery->whereIn('name', $visibleRoles);
+                        })
+                        ->when($dataKaryawan, function ($sub) use ($dataKaryawan) {
+                            $sub->orWhere('id', $dataKaryawan->id);
+                        });
                     });
                 })
                 ->pluck('id');

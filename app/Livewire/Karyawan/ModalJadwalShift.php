@@ -102,16 +102,15 @@ class ModalJadwalShift extends Component
         // 3. PRIORITAS UTAMA: Jika user punya pengaturan multi-divisi
         if (! empty($assignedDivisi)) {
             return M_DataKaryawan::query()
-                ->where(function ($q) use ($assignedDivisi, $entitasFilter) {
-                    $q->whereIn('divisi', $assignedDivisi);
-
-                    if (! empty($entitasFilter)) {
-                        $q->whereIn('entitas', $entitasFilter);
-                    }
+                ->when(! empty($entitasFilter), function ($q) use ($entitasFilter) {
+                    $q->whereIn('entitas', $entitasFilter);
                 })
-                // Tetap tampilkan karyawan milik user itu sendiri
-                ->when($dataKaryawan, function ($q) use ($dataKaryawan) {
-                    $q->orWhere('id', $dataKaryawan->id);
+                ->where(function ($query) use ($assignedDivisi, $dataKaryawan) {
+                    $query->whereIn('divisi', $assignedDivisi)
+                        // Tetap tampilkan karyawan milik user itu sendiri jika sesuai branch aktif
+                        ->when($dataKaryawan, function ($q) use ($dataKaryawan) {
+                            $q->orWhere('id', $dataKaryawan->id);
+                        });
                 })
                 ->pluck('id');
         }
