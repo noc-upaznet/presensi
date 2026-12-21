@@ -215,40 +215,7 @@ class NoteDashboardPayroll extends Component
                 ->where('periode', $period['periode'])
                 ->get();
 
-            $total = $rows->sum(function ($item) {
-
-                $tunjanganArray = collect(json_decode($item->tunjangan, true) ?? []);
-                $potonganArray  = collect(json_decode($item->potongan, true) ?? []);
-
-                $pendapatan =
-                    ($item->gaji_pokok ?? 0)
-                    + ($item->tunjangan_jabatan ?? 0)
-                    + ($item->lembur ?? 0)
-                    + ($item->lembur_libur ?? 0)
-                    + ($item->tunjangan_kebudayaan ?? 0)
-                    + ($item->transport ?? 0)
-                    + ($item->uang_makan ?? 0)
-                    + ($item->fee_sharing ?? 0)
-                    + ($item->insentif ?? 0)
-                    + ($item->inov_reward ?? 0)
-                    + ($item->insentif_tot ?? 0)
-                    + ($item->tunjangan_coc ?? 0)
-                    + (float) ($item->achievement ?? 0)
-                    + ($item->tunjangan_kinerja ?? 0)
-                    + $tunjanganArray->sum('nominal');
-
-                $excludePotongan = ['pph 21', 'pph21', 'potongan kebudayaan'];
-
-                $potongan =
-                    ($item->izin ?? 0)
-                    + ($item->terlambat ?? 0)
-                    + ($item->churn ?? 0)
-                    + $potonganArray
-                    ->filter(fn($p) => !in_array(strtolower($p['nama'] ?? ''), $excludePotongan))
-                    ->sum('nominal');
-
-                return $pendapatan - $potongan;
-            });
+            $total = $rows->sum(fn ($item) => $this->hitungNettoPayroll($item));
 
             return [$period['label'] => $total];
         })->toArray();
@@ -274,40 +241,7 @@ class NoteDashboardPayroll extends Component
                 ->where('periode', $period['periode'])
                 ->get();
 
-            $total = $rows->sum(function ($item) {
-
-                $tunjanganArray = collect(json_decode($item->tunjangan, true) ?? []);
-                $potonganArray  = collect(json_decode($item->potongan, true) ?? []);
-
-                $pendapatan =
-                    ($item->gaji_pokok ?? 0)
-                    + ($item->tunjangan_jabatan ?? 0)
-                    + ($item->lembur ?? 0)
-                    + ($item->lembur_libur ?? 0)
-                    + ($item->tunjangan_kebudayaan ?? 0)
-                    + ($item->transport ?? 0)
-                    + ($item->uang_makan ?? 0)
-                    + ($item->fee_sharing ?? 0)
-                    + ($item->insentif ?? 0)
-                    + ($item->inov_reward ?? 0)
-                    + ($item->insentif_tot ?? 0)
-                    + ($item->tunjangan_coc ?? 0)
-                    + (float) ($item->achievement ?? 0)
-                    + ($item->tunjangan_kinerja ?? 0)
-                    + $tunjanganArray->sum('nominal');
-
-                $excludePotongan = ['pph 21', 'pph21', 'potongan kebudayaan'];
-
-                $potongan =
-                    ($item->izin ?? 0)
-                    + ($item->terlambat ?? 0)
-                    + ($item->churn ?? 0)
-                    + $potonganArray
-                    ->filter(fn($p) => !in_array(strtolower($p['nama'] ?? ''), $excludePotongan))
-                    ->sum('nominal');
-
-                return $pendapatan - $potongan;
-            });
+            $total = $rows->sum(fn ($item) => $this->hitungNettoPayroll($item));
 
             return [$period['label'] => $total];
         })->toArray();
@@ -316,6 +250,44 @@ class NoteDashboardPayroll extends Component
         $bulanLalu = $this->totalsTitip[$this->months[0]] ?? 0;
 
         $this->totalsTitip['grand'] = $bulanIni - $bulanLalu;
+    }
+
+    /**
+     * Hitung gaji bersih satu baris payroll dengan casting numerik aman untuk kolom string/nullable.
+     */
+    private function hitungNettoPayroll(PayrollModel $item): float
+    {
+        $tunjanganArray = collect(json_decode($item->tunjangan, true) ?? []);
+        $potonganArray  = collect(json_decode($item->potongan, true) ?? []);
+
+        $pendapatan =
+            (float) ($item->gaji_pokok ?? 0)
+            + (float) ($item->tunjangan_jabatan ?? 0)
+            + (float) ($item->lembur ?? 0)
+            + (float) ($item->lembur_libur ?? 0)
+            + (float) ($item->tunjangan_kebudayaan ?? 0)
+            + (float) ($item->transport ?? 0)
+            + (float) ($item->uang_makan ?? 0)
+            + (float) ($item->fee_sharing ?? 0)
+            + (float) ($item->insentif ?? 0)
+            + (float) ($item->inov_reward ?? 0)
+            + (float) ($item->insentif_tot ?? 0)
+            + (float) ($item->tunjangan_coc ?? 0)
+            + (float) ($item->achievement ?? 0)
+            + (float) ($item->tunjangan_kinerja ?? 0)
+            + $tunjanganArray->sum(fn ($t) => (float) ($t['nominal'] ?? 0));
+
+        $excludePotongan = ['pph 21', 'pph21', 'potongan kebudayaan'];
+
+        $potongan =
+            (float) ($item->izin ?? 0)
+            + (float) ($item->terlambat ?? 0)
+            + (float) ($item->churn ?? 0)
+            + $potonganArray
+                ->filter(fn ($p) => !in_array(strtolower($p['nama'] ?? ''), $excludePotongan))
+                ->sum(fn ($p) => (float) ($p['nominal'] ?? 0));
+
+        return $pendapatan - $potongan;
     }
 
     // -------------------------------------------------------
