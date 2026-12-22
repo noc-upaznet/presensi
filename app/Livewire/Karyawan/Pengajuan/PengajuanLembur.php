@@ -290,8 +290,10 @@ class PengajuanLembur extends Component
         // 2. APPROVAL HR
         elseif ($user->can('approve-hr')) {
             $isOwnTeam = ($divisi === 'HC' || $divisi === $divisiApprover);
+            $isManager = ! empty(array_filter($pengajuRoles, fn ($role) => str_starts_with($role, 'manager-')));
 
             $bypassSpv = $isOwnTeam
+                || $isManager
                 || in_array('spv', $pengajuRoles)
                 || in_array('branch-manager', $pengajuRoles)
                 || ($entitasUser === 'FIZNA')
@@ -311,8 +313,8 @@ class PengajuanLembur extends Component
                 }
             }
 
-            // Jika pengaju role 'user' (bukan tim HR sendiri / FIZNA), wajib sudah di-approve Manager
-            if (in_array('user', $pengajuRoles) && ! $isOwnTeam && $entitasUser !== 'FIZNA' && $entitasUser !== 'UNB') {
+            // Jika pengaju role 'user' (bukan tim HR sendiri / manager / FIZNA / UNB), wajib sudah di-approve Manager
+            if (in_array('user', $pengajuRoles) && ! $isOwnTeam && ! $isManager && $entitasUser !== 'FIZNA' && $entitasUser !== 'UNB') {
                 if ($pengajuan->approve_manager == 2) {
                     $pengajuan->status = 2;
                     $pengajuan->save();
