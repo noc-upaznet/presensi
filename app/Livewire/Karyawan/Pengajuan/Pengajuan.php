@@ -368,9 +368,11 @@ class Pengajuan extends Component
         elseif ($user->can('approve-hr')) {
             // Cek apakah pengaju adalah timnya sendiri (satu divisi dengan HR)
             $isOwnTeam = ($divisi === 'HC' || $divisi === $divisiApprover);
+            $isManager = ! empty(array_filter($pengajuRoles, fn ($role) => str_starts_with($role, 'manager-')));
 
             // Kondisi yang boleh langsung di-approve HR tanpa tunggu SPV
             $bypassSpv = $isOwnTeam
+                || $isManager
                 || in_array('spv', $pengajuRoles)
                 || in_array('branch-manager', $pengajuRoles)
                 || ($entitasUser === 'FIZNA')
@@ -390,8 +392,8 @@ class Pengajuan extends Component
                 }
             }
 
-            // Jika pengaju memiliki role 'user' atau 'spv' (bukan tim HR sendiri / FIZNA / UNB), wajib sudah di-approve Manager
-            if ((in_array('user', $pengajuRoles) || in_array('spv', $pengajuRoles)) && ! $isOwnTeam && $entitasUser !== 'FIZNA' && $entitasUser !== 'UNB') {
+            // Jika pengaju memiliki role 'user' atau 'spv' (bukan tim HR sendiri / manager / FIZNA / UNB), wajib sudah di-approve Manager
+            if ((in_array('user', $pengajuRoles) || in_array('spv', $pengajuRoles)) && ! $isOwnTeam && ! $isManager && $entitasUser !== 'FIZNA' && $entitasUser !== 'UNB') {
                 if ($pengajuan->approve_manager == 2) {
                     $pengajuan->status = 2;
                     $pengajuan->save();
